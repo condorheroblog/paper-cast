@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2b614a" />
+    <script>
+      // Resolve appearance before CSS loads to avoid flashing the light theme.
+      ;(() => {
+        let preference = 'system'
+        try {
+          preference = localStorage.getItem('paper-cast.color-theme') || 'system'
+        } catch {}
+        const dark =
+          preference === 'dark' || (preference !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#202823' : '#2b614a'
+      })()
+    </script>
+    <meta
+      name="description"
+      content="纸映落地说明页：了解这款在浏览器本地运行的纸质摄影模拟工具的功能、使用方法与隐私设计。"
+    />
+    <link rel="canonical" href="https://condorheroblog.github.io/paper-cast/landing.html" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <title>纸映 · 落地说明</title>
+    <style>
+      :root {
+        font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        color-scheme: light;
+        color: var(--text);
+        background: var(--page);
+        --page: #f4f3ef;
+        --surface: #fff;
+        --surface-soft: #f8f9f5;
+        --surface-hover: #eef4ec;
+        --text: #22342b;
+        --text-secondary: #4b5b50;
+        --muted: #69766e;
+        --green: #2b614a;
+        --primary-bg: #2b614a;
+        --primary-hover: #224f3c;
+        --primary-text: #fff;
+        --line: #e1e3da;
+        --accent-surface: #e7efe5;
+        --accent-border: #a7bca7;
+        --focus-ring: #608b70;
+        --control-shadow: #334b3540;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --page: #141a17;
+        --surface: #202823;
+        --surface-soft: #26312a;
+        --surface-hover: #2c3a30;
+        --text: #edf1eb;
+        --text-secondary: #c7d1c8;
+        --muted: #9eafa3;
+        --green: #a5d8b5;
+        --primary-bg: #86bc94;
+        --primary-hover: #a1d2ad;
+        --primary-text: #112719;
+        --line: #35423a;
+        --accent-surface: #2d4335;
+        --accent-border: #52745b;
+        --focus-ring: #a5d8b5;
+        --control-shadow: #0006;
+      }
+      *,
+      *:before,
+      *:after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 3px;
+      }
+      .topbar {
+        height: 72px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 clamp(20px, 5vw, 72px);
+        gap: 20px;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+        font-size: 25px;
+        font-weight: 750;
+        letter-spacing: -0.04em;
+      }
+      .brand small {
+        display: block;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .text-button {
+        background: none;
+        border: none;
+        color: var(--text-secondary);
+        font-size: 14px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .text-button:hover {
+        background: var(--surface-hover);
+      }
+      .primary,
+      .secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 22px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 650;
+        text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
+      }
+      .primary {
+        background: var(--primary-bg);
+        color: var(--primary-text);
+        box-shadow: 0 2px 8px var(--control-shadow);
+      }
+      .primary:hover {
+        background: var(--primary-hover);
+      }
+      .secondary {
+        background: var(--surface);
+        color: var(--text-secondary);
+        border-color: var(--line);
+      }
+      .secondary:hover {
+        background: var(--surface-hover);
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 clamp(20px, 5vw, 32px);
+      }
+      .hero {
+        padding: clamp(56px, 9vw, 110px) 0 clamp(40px, 6vw, 72px);
+        max-width: 720px;
+      }
+      .eyebrow {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: var(--green);
+        text-transform: uppercase;
+      }
+      .hero h1 {
+        font-size: clamp(32px, 5.4vw, 52px);
+        line-height: 1.18;
+        letter-spacing: -0.03em;
+        margin: 14px 0 18px;
+      }
+      .lead {
+        font-size: clamp(15px, 2vw, 17px);
+        line-height: 1.85;
+        color: var(--text-secondary);
+        margin: 0 0 30px;
+      }
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .block {
+        padding: clamp(28px, 5vw, 48px) 0;
+        border-top: 1px solid var(--line);
+      }
+      .block h2 {
+        font-size: clamp(22px, 3.2vw, 28px);
+        letter-spacing: -0.02em;
+        margin: 0 0 22px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 22px 24px;
+        box-shadow: 0 1px 4px var(--control-shadow);
+      }
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        color: var(--text);
+      }
+      .card p {
+        margin: 0;
+        font-size: 14.5px;
+        line-height: 1.8;
+        color: var(--text-secondary);
+      }
+      .steps {
+        list-style: none;
+        counter-reset: step;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+      }
+      .steps li {
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 22px 24px;
+        counter-increment: step;
+      }
+      .steps li::before {
+        content: counter(step);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--accent-surface);
+        border: 1px solid var(--accent-border);
+        color: var(--green);
+        font-weight: 750;
+        margin-bottom: 12px;
+      }
+      .steps h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      .steps p {
+        margin: 0;
+        font-size: 14.5px;
+        line-height: 1.8;
+        color: var(--text-secondary);
+      }
+      .footer {
+        border-top: 1px solid var(--line);
+        margin-top: 24px;
+        padding: 26px clamp(20px, 5vw, 72px) 40px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .footer a {
+        color: var(--green);
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .footer a:hover {
+        text-decoration: underline;
+      }
+      @media (max-width: 560px) {
+        .topbar {
+          height: auto;
+          padding: 12px 20px;
+          flex-wrap: wrap;
+        }
+        .brand {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./index.html">
+        <img class="brand-icon" src="favicon.svg" width="44" height="44" alt="" />
+        <span>纸映 <small>Paper Cast</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="text-button" id="theme-toggle" type="button">主题：跟随系统</button>
+        <a class="primary" href="./index.html">打开应用 →</a>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <span class="eyebrow">纸质影像工作台</span>
+        <h1>让电子文档拥有真实的纸质摄影感</h1>
+        <p class="lead">
+          纸映将本地 PDF 和图片模拟成自然的手持实拍照片：真实摄影材质作背景，纸张带透视、光影、褶皱与纸边，
+          实时调整拍摄参数并导出 JPG / PNG / ZIP。全程在浏览器本地处理，文件不会上传。
+        </p>
+        <div class="hero-actions">
+          <a class="primary" href="./index.html">立即开始</a>
+          <a class="secondary" href="#params">了解拍摄参数</a>
+        </div>
+      </section>
+
+      <section class="block" id="features">
+        <h2>功能亮点</h2>
+        <div class="cards">
+          <article class="card">
+            <h3>实拍质感渲染</h3>
+            <p>木纹桌面、白墙、原木办公桌等真实摄影素材，叠加光影、噪点、镜头畸变与纸张褶皱，输出自然的手持拍摄效果。</p>
+          </article>
+          <article class="card">
+            <h3>PDF 与多图导入</h3>
+            <p>单份 PDF 自动分页并提供缩略图，或一次导入多张图片；支持点击、拖放与剪贴板粘贴。</p>
+          </article>
+          <article class="card">
+            <h3>纸张规格与构图</h3>
+            <p>原始比例、A4、A5 纸张规格，横竖方向与排版裁切可选，两张纸并排或叠放的构图一键切换。</p>
+          </article>
+          <article class="card">
+            <h3>导出与批量</h3>
+            <p>JPG / PNG 格式、1024–4096 长边分辨率与质量可调，也支持按页码范围批量渲染并打包为 ZIP。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="block" id="steps">
+        <h2>三步上手</h2>
+        <ol class="steps">
+          <li>
+            <h3>导入素材</h3>
+            <p>打开应用后点击导入区域，选择一份 PDF 或多张 JPG / PNG / WebP 图片。</p>
+          </li>
+          <li>
+            <h3>调整参数</h3>
+            <p>选择背景预设或随机拍摄，微调角度、光源、阴影、褶皱等拍摄参数，预览实时变化。</p>
+          </li>
+          <li>
+            <h3>导出图片</h3>
+            <p>保存当前照片，或在批量导出中指定页码范围，生成 ZIP 压缩包。</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="block" id="params">
+        <h2>拍摄参数一览</h2>
+        <div class="cards">
+          <article class="card">
+            <h3>机位与透视</h3>
+            <p>拍摄角度、旋转与透视强度，模拟俯拍或斜侧机位。</p>
+          </article>
+          <article class="card">
+            <h3>光影氛围</h3>
+            <p>光源方向与强度、阴影浓度、色温与锐度，营造不同环境光线。</p>
+          </article>
+          <article class="card">
+            <h3>纸张细节</h3>
+            <p>纸张纹理、褶皱、卷边与折痕，纸边显示可独立开关，纸张颜色可自定义。</p>
+          </article>
+          <article class="card">
+            <h3>背景自定义</h3>
+            <p>内置桌面与墙面材质之外，还可以上传自己的背景图片并叠加背景色。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="block" id="privacy">
+        <h2>隐私与离线</h2>
+        <div class="cards">
+          <article class="card">
+            <h3>全程本地处理</h3>
+            <p>原始文件与生成图片始终保存在当前设备，没有任何上传或服务器参与。</p>
+          </article>
+          <article class="card">
+            <h3>安装与离线使用</h3>
+            <p>首次完整加载后应用与摄影素材会被预缓存，可离线使用，也能通过浏览器菜单安装到桌面或手机。</p>
+          </article>
+          <article class="card">
+            <h3>本地记忆设置</h3>
+            <p>拍摄参数、导出选项与外观主题等非敏感设置保存在本地，界面支持跟随系统、浅色与暗黑主题。</p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <span>纸映 · 全程本地处理</span>
+      <a href="./index.html">返回应用</a>
+    </footer>
+    <script>
+      // 主题循环切换：跟随系统 → 浅色 → 暗黑，与主应用共用同一个存储键。
+      ;(() => {
+        const KEY = 'paper-cast.color-theme'
+        const ORDER = ['system', 'light', 'dark']
+        const LABEL = { system: '跟随系统', light: '浅色', dark: '暗黑' }
+        const media = matchMedia('(prefers-color-scheme: dark)')
+        const meta = document.querySelector('meta[name="theme-color"]')
+        const button = document.getElementById('theme-toggle')
+        let preference = 'system'
+        try {
+          const saved = localStorage.getItem(KEY)
+          if (saved === 'light' || saved === 'dark')
+            preference = saved
+        } catch {}
+        const apply = () => {
+          const dark = preference === 'dark' || (preference !== 'light' && media.matches)
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          meta.content = dark ? '#202823' : '#2b614a'
+          button.textContent = `主题：${LABEL[preference]}`
+        }
+        button.addEventListener('click', () => {
+          preference = ORDER[(ORDER.indexOf(preference) + 1) % ORDER.length]
+          try {
+            localStorage.setItem(KEY, preference)
+          } catch {}
+          apply()
+        })
+        media.addEventListener('change', () => {
+          if (preference === 'system')
+            apply()
+        })
+        apply()
+      })()
+    </script>
+  </body>
+</html>
