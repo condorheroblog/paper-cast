@@ -6,6 +6,8 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { registerSW } from 'virtual:pwa-register'
 import { zipImages } from './archive'
+import { createHistory } from './history'
+import { icon } from './icons'
 import { loadMaterial, materialColors, materialName } from './materials'
 import { drawPhoto, example, paperRatio } from './renderer'
 import {
@@ -24,6 +26,25 @@ GlobalWorkerOptions.workerSrc = workerUrl
 const pdfAssets = new URL(`${import.meta.env.BASE_URL}pdfjs/`, location.origin).href
 restorePreferences()
 const app = document.querySelector<HTMLDivElement>('#app')!
+app.classList.add('app')
+const base = import.meta.env.BASE_URL
+
+type RangeItem = (typeof ranges)[number][1][number]
+type Choice = readonly (readonly [string, string])[]
+
+const tabs = [
+  [
+    'scene',
+    '场景',
+    'image',
+    '拍摄预设、背景材质与多张纸构图',
+  ],
+  ['frame', '构图', 'crop', '机位角度、透视与拍摄距离'],
+  ['paper', '纸张', 'paper', '纸张质感、规格与排版'],
+  ['light', '光照', 'bulb', '光源方向、强度与白平衡'],
+  ['camera', '相机', 'camera', '噪点、暗角与镜头畸变'],
+] as const
+const panelIds = ['frame', 'paper', 'light', 'camera'] as const
 const colors = [
   '#a5a194',
   '#c4b39c',
@@ -32,48 +53,199 @@ const colors = [
   '#a3b0b6',
   '#686965',
 ]
+const materials: Choice = [
+  ['light', '浅色木纹'],
+  ['dark', '深色木纹'],
+  ['neutral', '横向原木'],
+  ['wall', '白色墙面'],
+]
+const presetLabels: Choice = [
+  ['day', '浅木桌面'],
+  ['dark', '深木桌面'],
+  ['wall', '白色墙面'],
+  ['office', '原木办公'],
+  ['warm', '暖色室内'],
+]
+const shortcuts: readonly (readonly [string, string])[] = [
+  ['导入文件', '<kbd>⌘</kbd><kbd>O</kbd>'],
+  ['保存图片', '<kbd>⌘</kbd><kbd>S</kbd>'],
+  ['批量导出', '<kbd>⌘</kbd><kbd>E</kbd>'],
+  ['撤销', '<kbd>⌘</kbd><kbd>Z</kbd>'],
+  ['重做', '<kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd>'],
+  ['上一页 / 下一页', '<kbd>←</kbd><kbd>→</kbd>'],
+  ['按住看原图', '<kbd>Space</kbd>'],
+  ['分屏对比', '<kbd>\\</kbd>'],
+  ['随机拍摄', '<kbd>R</kbd>'],
+  ['切换预设', '<kbd>1</kbd>–<kbd>5</kbd>'],
+]
+
+function optionButtons(choices: Choice) {
+  return choices.map(([value, label]) => `<button type="button" data-value="${value}">${label}</button>`).join('')
+}
+function segmented(attribute: string, name: string, choices: Choice) {
+  return `<div class="seg block" ${attribute}="${name}" role="group">${optionButtons(choices)}</div>`
+}
+function dropdown(name: string, label: string, choices: Choice) {
+  return `<span class="select"><select data-setting="${name}" aria-label="${label}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select>${icon('chevronDown')}</span>`
+}
+function parameter([key, label, min, max, unit]: RangeItem) {
+  return `<div class="param"><div class="param-head"><label class="param-name" for="range-${key}">${label}</label><output id="value-${key}" for="range-${key}">${settings[key]}${unit}</output></div><div class="param-control"><input id="range-${key}" type="range" data-key="${key}" data-unit="${unit}" min="${min}" max="${max}" value="${settings[key]}"><button type="button" class="param-reset" data-reset="${key}" title="重置${label}" aria-label="重置${label}">${icon('reset')}</button></div></div>`
+}
+
 app.innerHTML = `
-<header class="topbar"><a class="brand" href="#"><img class="brand-icon" src="${import.meta.env.BASE_URL}favicon.svg" width="44" height="44" alt=""><span>纸映 <small>Paper Cast</small></span></a><span class="local" id="offline-status">● 本地处理</span><button class="text-button pwa-update" id="pwa-update" hidden>更新应用</button><div class="theme-picker" id="theme-picker" role="group" aria-label="外观主题"><button type="button" data-theme-option="system" aria-pressed="false" title="跟随系统"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg><span>系统</span></button><button type="button" data-theme-option="light" aria-pressed="false" title="浅色"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg><span>浅色</span></button><button type="button" data-theme-option="dark" aria-pressed="false" title="暗黑"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 15.8a9 9 0 0 1-12.6-12.6A9 9 0 1 0 20.8 15.8Z"/></svg><span>暗黑</span></button></div><button class="secondary" id="batch-open">批量导出</button><button class="primary" id="save">保存图片 ↓</button></header>
+<header class="topbar">
+  <a class="brand" href="#"><img class="brand-icon" src="${base}favicon.svg" width="32" height="32" alt=""><span class="brand-name">纸映<small>Paper Cast</small></span></a>
+  <span class="privacy" id="offline-status">本地处理</span>
+  <button class="btn link pwa-update" id="pwa-update" hidden>${icon('refresh')}<span>更新应用</span></button>
+  <span class="topbar-spacer"></span>
+  <div class="history" role="group" aria-label="历史操作">
+    <button class="icon-button" id="undo" data-tip="撤销 ⌘Z" aria-label="撤销" disabled>${icon('undo')}</button>
+    <button class="icon-button" id="redo" data-tip="重做 ⇧⌘Z" aria-label="重做" disabled>${icon('redo')}</button>
+  </div>
+  <a class="icon-button" id="about-open" href="${base}landing.html" target="_blank" rel="noopener" data-tip="了解纸映" aria-label="了解纸映">${icon('info')}</a>
+  <button class="icon-button" id="shortcuts-open" data-tip="快捷键 ?" aria-label="快捷键">${icon('keyboard')}</button>
+  <div class="seg theme-picker" id="theme-picker" role="group" aria-label="外观主题"><button type="button" data-theme-option="system" aria-pressed="false" title="跟随系统" aria-label="跟随系统">${icon('monitor')}<span>系统</span></button><button type="button" data-theme-option="light" aria-pressed="false" title="浅色" aria-label="浅色">${icon('sun')}<span>浅色</span></button><button type="button" data-theme-option="dark" aria-pressed="false" title="暗黑" aria-label="暗黑">${icon('moon')}<span>暗黑</span></button></div>
+  <span class="topbar-divider"></span>
+  <button class="btn secondary" id="batch-open">${icon('archive')}<span>批量导出</span></button>
+  <button class="btn primary" id="save" data-tip="保存图片 ⌘S">${icon('download')}<span>保存图片</span></button>
+  <i class="progress" id="progress" aria-hidden="true"></i>
+</header>
 <main class="workspace">
-  <section class="studio">
-    <div class="studio-head"><div><span class="eyebrow">纸质影像工作台</span><h1>模拟实拍</h1></div><button class="secondary" id="compare">查看原图</button></div>
-    <div class="preview-frame" id="dropzone"><canvas id="preview" aria-label="拍摄效果预览"></canvas></div>
-    <div class="preview-info"><span id="filename">示例文档</span><div id="pages" hidden><button id="prev" aria-label="上一页">‹</button><input id="page" type="number" min="1" value="1" aria-label="页码"><span id="total"></span><button id="next" aria-label="下一页">›</button></div><span id="status" role="status">实时预览</span></div>
-    <button id="upload" class="upload"><span class="upload-icon">↑</span><span><strong>导入 PDF 或图片</strong><small>点击、拖放或粘贴 · 单份 PDF / 多张图片</small></span><span>选择文件 →</span></button>
-    <input id="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple hidden>
-    <div class="thumbnails" id="thumbs" hidden></div>
-    <div class="footnote">你的原始文件与生成图片始终保存在当前设备。</div>
+  <section class="stage" aria-label="拍摄预览">
+    <div class="stage-bar">
+      <button class="btn secondary" id="upload">${icon('upload')}<span>导入</span></button>
+      <div class="seg" id="view-mode" role="group" aria-label="预览模式"><button type="button" data-view="photo" class="active" aria-pressed="true">${icon('image')}实拍</button><button type="button" data-view="split" aria-pressed="false">${icon('columns')}对比</button></div>
+      <span class="stage-bar-spacer"></span>
+      <button class="btn ghost" id="compare" aria-pressed="false">${icon('eye')}<span>按住看原图</span></button>
+      <button class="btn secondary" id="random">${icon('dice')}<span>随机拍摄</span></button>
+    </div>
+    <div class="viewport" id="dropzone">
+      <canvas id="preview" aria-label="拍摄效果预览"></canvas>
+      <div class="compare-layer" id="compare-layer" hidden>
+        <canvas id="original" aria-hidden="true"></canvas>
+        <span class="tag tag-before">原图</span>
+        <span class="tag tag-after">实拍</span>
+        <div class="split-handle" id="split-handle" role="slider" tabindex="0" aria-label="对比分隔线" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>${icon('chevronLeft')}${icon('chevronRight')}</span></div>
+      </div>
+    </div>
+    <div class="filmstrip" id="thumbs" hidden></div>
+    <div class="stage-foot">
+      <div class="pager" id="pages" hidden><button class="icon-button sm" id="prev" aria-label="上一页">${icon('chevronLeft')}</button><input id="page" type="number" min="1" value="1" inputmode="numeric" aria-label="页码"><span id="total"></span><button class="icon-button sm" id="next" aria-label="下一页">${icon('chevronRight')}</button></div>
+      <span class="filename" id="filename">示例文档</span>
+      <span class="status" id="status" role="status">实时预览</span>
+      <span class="spec" id="spec"></span>
+    </div>
   </section>
-  <aside class="panel">
-    <div class="panel-head"><div><h2>拍摄参数</h2><p>调整纸张的每一处细节</p></div><button id="reset" class="text-button">恢复默认</button></div>
-    <div class="presets"><button data-preset="day" class="active">浅色木纹桌面</button><button data-preset="dark">深色木纹桌面</button><button data-preset="wall">白色墙面</button><button data-preset="office">原木办公桌</button><button data-preset="warm">暖色室内光</button><button id="random">随机拍摄 ⟳</button></div>
-    ${ranges.map(([group, items]) => `<details open class="section"><summary>${group}<span>⌄</span></summary>${items.map(([key, label, min, max, unit]) => `<label class="range"><span>${label}<output id="value-${key}">${settings[key]}${unit}</output></span><div><input type="range" data-key="${key}" data-unit="${unit}" min="${min}" max="${max}" value="${settings[key]}"><button type="button" class="reset-one" data-reset="${key}" title="重置${label}" aria-label="重置${label}">↺</button></div></label>`).join('')}</details>`).join('')}
-    <details open class="section"><summary>背景与纸张<span>⌄</span></summary>
-    <label class="field"><span>背景类型</span><select id="background"><option value="desk">桌面</option><option value="wall">墙壁</option></select></label>
-    <label class="field"><span>背景材质</span><select id="material"><option value="light">浅色木纹</option><option value="dark">深色木纹</option><option value="neutral">横向原木</option><option value="wall">白色墙面</option></select></label>
-    <div class="field"><span>背景颜色</span><div class="swatches">${colors.map(color => `<button class="swatch" data-color="${color}" style="background:${color}" aria-label="背景色 ${color}"></button>`).join('')}<input type="color" id="backgroundColor" aria-label="自定义背景颜色" value="${settings.backgroundColor}"></div></div>
-    <div class="field"><span>自定义背景</span><div class="inline-actions"><button id="background-upload" class="text-button">选择图片</button><button id="background-clear" class="text-button" hidden>移除</button></div></div>
-    <input type="file" id="background-file" accept="image/jpeg,image/png,image/webp" hidden>
-    <span id="background-name" class="path-label" hidden></span>
-    <label class="field"><span>纸张规格</span><select id="paperSize"><option value="original">原始比例</option><option value="a4">A4</option><option value="a5">A5</option></select></label>
-    <label class="field"><span>纸张方向</span><select id="orientation"><option value="auto">自动</option><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>
-    <label class="field"><span>内容排版</span><select id="paperFit"><option value="contain">完整显示</option><option value="cover">铺满裁切</option></select></label>
-    <label class="field"><span>纸张颜色</span><input type="color" id="paperColor" value="${settings.paperColor}"></label>
-    <label class="field"><span>显示纸张边缘</span><input id="edge" type="checkbox" role="switch" checked></label></details>
-    <details open class="section"><summary>多张纸构图<span>⌄</span></summary>
-    <label class="field">构图方式<select id="layout"><option value="single">单张</option><option value="pair">两张并排</option><option value="stack">两张叠放</option></select></label>
-    <label class="field" id="second-row" hidden>第二张纸<select id="second-page"></select></label>
-    <p class="helper" id="layout-hint" hidden>导入多张图片或多页 PDF 后，可选择不同内容。</p>
-    </details>
-    <details open class="section export"><summary>导出设置<span>⌄</span></summary><label class="field">格式<select id="format"><option value="jpeg">JPG</option><option value="png">PNG</option></select></label><label class="field">长边像素<select id="resolution"><option>1024</option><option selected>2048</option><option>4096</option><option value="custom">自定义</option></select></label><label class="field" id="custom-row" hidden>自定义长边<input type="number" id="custom-size" min="256" max="4096" value="2048"></label><label class="range" id="quality-row"><span>JPG 质量 <output id="quality-value">92%</output></span><input id="quality" type="range" min="40" max="100" value="92"></label></details>
+  <aside class="dock">
+    <nav class="rail" id="rail" role="tablist" aria-label="参数分组">${tabs.map(([id, label, glyph], index) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0
+      ? 0
+      : -1}">${icon(glyph)}<span>${label}</span></button>`).join('')}<button type="button" role="tab" id="tab-export" data-tab="export" aria-controls="panel-export" aria-selected="false" tabindex="-1">${icon('export')}<span>导出</span></button></nav>
+    <div class="inspector">
+      <header class="inspector-head"><div><h2 id="panel-title">${tabs[0][1]}</h2><p id="panel-desc">${tabs[0][3]}</p></div><button id="reset" class="btn link">${icon('reset')}<span>恢复默认</span></button></header>
+      <div class="panel-scroll" id="panel-scroll">
+        <section class="tabpanel" id="panel-scene" role="tabpanel" aria-labelledby="tab-scene" data-panel="scene">
+          <div class="group"><h3 class="group-title">拍摄预设</h3><div class="presets">${presetLabels.map(([name, label], index) => `<button type="button" class="preset${index === 0
+            ? ' active'
+            : ''}" data-preset="${name}" aria-label="预设：${label}"><canvas width="300" height="400" aria-hidden="true"></canvas><span>${label}<kbd>${index + 1}</kbd></span></button>`).join('')}<button type="button" class="preset preset-random" id="random-preset">${icon('dice')}<span>随机拍摄</span></button></div></div>
+          <div class="group"><h3 class="group-title">背景</h3>
+            <div class="tiles" data-setting="material" role="group" aria-label="背景材质">${materials.map(([name, label]) => `<button type="button" class="tile" data-value="${name}"><i style="background:${materialColors[name as MaterialName]}"></i>${label}</button>`).join('')}</div>
+            <div class="field"><span>背景色调</span><div class="swatches">${colors.map(color => `<button type="button" class="swatch" data-color="${color}" style="background:${color}" aria-label="背景色 ${color}"></button>`).join('')}<input type="color" id="backgroundColor" aria-label="自定义背景颜色" value="${settings.backgroundColor}"></div></div>
+            <div class="field"><span>自定义背景图</span><div class="inline-actions"><button type="button" id="background-upload" class="btn link">${icon('image')}<span>选择图片</span></button><button type="button" id="background-clear" class="btn link" hidden>${icon('trash')}<span>移除</span></button></div></div>
+            <input type="file" id="background-file" accept="image/jpeg,image/png,image/webp" hidden>
+            <span id="background-name" class="path-label" hidden></span>
+          </div>
+          <div class="group"><h3 class="group-title">多张纸构图</h3>
+            <div class="field"><span>构图方式</span>${segmented('data-setting', 'layout', [
+              ['single', '单张'],
+              ['pair', '并排'],
+              ['stack', '叠放'],
+            ])}</div>
+            <label class="field" id="second-row" hidden><span>第二张纸</span><span class="select"><select id="second-page" aria-label="第二张纸"></select>${icon('chevronDown')}</span></label>
+            <p class="helper" id="layout-hint" hidden>导入多张图片或多页 PDF 后，可选择不同内容。</p>
+          </div>
+        </section>
+        ${ranges.map(([group, items], index) => `<section class="tabpanel" id="panel-${panelIds[index]}" role="tabpanel" aria-labelledby="tab-${panelIds[index]}" data-panel="${panelIds[index]}" hidden><div class="group"><h3 class="group-title">${group === '纸张'
+          ? '纸张质感'
+          : group === '构图'
+            ? '机位与透视'
+            : group === '光照'
+              ? '光源与色温'
+              : '镜头成像'}</h3>${items.map(parameter).join('')}</div>${group === '纸张'
+          ? `<div class="group"><h3 class="group-title">纸张规格</h3>
+            <label class="field"><span>规格</span>${dropdown('paperSize', '纸张规格', [
+              ['original', '原始比例'],
+              ['a4', 'A4'],
+              ['a5', 'A5'],
+            ])}</label>
+            <div class="field"><span>方向</span>${segmented('data-setting', 'orientation', [
+              ['auto', '自动'],
+              ['portrait', '纵向'],
+              ['landscape', '横向'],
+            ])}</div>
+            <div class="field"><span>内容排版</span>${segmented('data-setting', 'paperFit', [
+              ['contain', '完整'],
+              ['cover', '铺满'],
+            ])}</div>
+            <label class="field"><span>纸张颜色</span><input type="color" id="paperColor" value="${settings.paperColor}"></label>
+            <div class="field"><span>显示纸张边缘</span><input id="edge" class="switch" type="checkbox" role="switch" data-setting="edge" checked></div>
+          </div>`
+          : ''}</section>`).join('')}
+        <section class="tabpanel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" data-panel="export" hidden>
+          <div class="group"><h3 class="group-title">输出</h3>
+            <div class="field"><span>格式</span>${segmented('data-export', 'format', [
+              ['jpeg', 'JPG'],
+              ['png', 'PNG'],
+            ])}</div>
+            <div class="field"><span>长边像素</span>${segmented('data-export', 'resolution', [
+              ['1024', '1024'],
+              ['2048', '2048'],
+              ['4096', '4096'],
+              ['custom', '自定义'],
+            ])}</div>
+            <label class="field" id="custom-row" hidden><span>自定义长边</span><input type="number" id="custom-size" min="256" max="4096" value="2048"></label>
+            <div class="param" id="quality-row"><div class="param-head"><label class="param-name" for="quality">JPG 质量</label><output id="quality-value" for="quality">92%</output></div><div class="param-control"><input id="quality" type="range" min="40" max="100" value="92"></div></div>
+          </div>
+          <div class="group"><h3 class="group-title">本次导出</h3>
+            <div class="summary"><strong id="summary-size"></strong><span id="summary-format"></span></div>
+            <div class="stack"><button type="button" class="btn primary" id="export-save">${icon('download')}<span>保存图片</span></button><button type="button" class="btn secondary" id="export-batch">${icon('archive')}<span>批量导出 ZIP</span></button></div>
+            <p class="helper">批量导出按页码范围逐张渲染并打包为 ZIP；多张纸构图仅用于单张照片。</p>
+          </div>
+        </section>
+      </div>
+    </div>
   </aside>
 </main>
-<dialog id="batch-dialog" class="batch-dialog"><form method="dialog" id="batch-form"><h2>批量导出</h2><p class="helper">使用当前拍摄参数，每页或每张图片独立渲染，打包为 ZIP。多张纸构图仅用于单张照片导出。</p><label class="field">起始页 / 图片<input type="number" id="batch-start" min="1" value="1" required></label><label class="field">结束页 / 图片<input type="number" id="batch-end" min="1" value="1" required></label><p id="batch-count" class="helper"></p><div class="dialog-actions"><button type="button" class="secondary" id="batch-close">取消</button><button type="submit" class="primary">生成 ZIP</button></div></form></dialog>`
+<nav class="mobile-bar" aria-label="操作">
+  <button class="bar-button" id="upload-mobile">${icon('upload')}<span>导入</span></button>
+  <button class="bar-button" id="random-mobile">${icon('dice')}<span>随机</span></button>
+  <button class="bar-button" id="batch-open-mobile">${icon('archive')}<span>批量</span></button>
+  <button class="btn primary" id="save-mobile">${icon('download')}<span>保存图片</span></button>
+</nav>
+<input id="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple hidden>
+<div class="drop-overlay" id="drop-overlay" hidden>${icon('upload')}<strong>松开即可导入</strong><span>单份 PDF 或多张 JPG / PNG / WebP 图片</span></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog id="batch-dialog" class="dialog" aria-labelledby="batch-title"><form method="dialog" id="batch-form">
+  <header class="dialog-head"><h2 id="batch-title">批量导出</h2><p class="helper">使用当前拍摄参数，每页或每张图片独立渲染，打包为 ZIP。多张纸构图仅用于单张照片导出。</p></header>
+  <div class="dialog-body">
+    <div class="range-row"><label class="field"><span>起始页 / 图片</span><input type="number" id="batch-start" min="1" value="1" required></label><span class="range-dash">–</span><label class="field"><span>结束页 / 图片</span><input type="number" id="batch-end" min="1" value="1" required></label></div>
+    <div class="chips"><button type="button" class="chip" data-range="all">全部</button><button type="button" class="chip" data-range="current">当前页</button></div>
+    <p id="batch-count" class="helper"></p>
+  </div>
+  <div class="dialog-actions"><button type="button" class="btn secondary" id="batch-close">取消</button><button type="submit" class="btn primary">${icon('archive')}<span>生成 ZIP</span></button></div>
+</form></dialog>
+<dialog id="shortcuts-dialog" class="dialog" aria-labelledby="shortcuts-title">
+  <header class="dialog-head"><h2 id="shortcuts-title">键盘快捷键</h2><p class="helper">macOS 使用 ⌘，Windows 与 Linux 使用 Ctrl。</p></header>
+  <div class="dialog-body"><dl class="shortcuts">${shortcuts.map(([label, keys]) => `<div><dt>${label}</dt><dd>${keys}</dd></div>`).join('')}</dl></div>
+  <div class="dialog-actions"><button type="button" class="btn primary" id="shortcuts-close">知道了</button></div>
+</dialog>`
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 installThemePicker(el('theme-picker'))
 const preview = el<HTMLCanvasElement>('preview')
 const defaultSource = example()
+const presetSource = example()
+const fileInput = el<HTMLInputElement>('file')
+const history = createHistory<Settings>()
 let source: Source = defaultSource
 let imageFiles: File[] = []
 let secondaryPage = 1
@@ -94,6 +266,9 @@ let currentPage = 1
 let request = 0
 let thumbnailRequest = 0
 let compare = false
+let peek = false
+let spacePeek = false
+let split = 50
 let frame = 0
 let exporting = false
 let pending = false
@@ -101,9 +276,30 @@ let scene: SceneMaterial | undefined
 let activeMaterial: MaterialName | undefined
 let materialTicket = 0
 let loadingMaterial: MaterialName | undefined
-const fileInput = el<HTMLInputElement>('file')
+
 function status(message: string) {
   el('status').textContent = message
+}
+function toast(message: string, tone: 'success' | 'error') {
+  const node = document.createElement('div')
+  node.className = `toast ${tone}`
+  node.setAttribute('role', tone === 'error'
+    ? 'alert'
+    : 'status')
+  const glyph = document.createElement('span')
+  glyph.innerHTML = icon(tone === 'error'
+    ? 'alert'
+    : 'check')
+  node.append(glyph, message)
+  el('toasts').append(node)
+  window.setTimeout(() => {
+    node.classList.add('out')
+    node.addEventListener('animationend', () => node.remove(), { once: true })
+  }, 3200)
+}
+function report(message: string, tone: 'success' | 'error') {
+  status(message)
+  toast(message, tone)
 }
 
 function dimensions(
@@ -151,9 +347,9 @@ async function ensureMaterial() {
   }
   catch (error) {
     if (ticket === materialTicket) {
-      status(error instanceof Error
+      report(error instanceof Error
         ? error.message
-        : '摄影素材加载失败')
+        : '摄影素材加载失败', 'error')
     }
   }
   finally {
@@ -233,9 +429,9 @@ async function ensureSecondary() {
   }
   catch (e) {
     if (ticket === secondaryTicket) {
-      status(`第二张纸加载失败：${e instanceof Error
+      report(`第二张纸加载失败：${e instanceof Error
         ? e.message
-        : String(e)}`)
+        : String(e)}`, 'error')
     }
   }
   finally {
@@ -269,29 +465,44 @@ function updateComposition() {
   el('second-row').hidden = settings.layout === 'single'
   el('layout-hint').hidden = settings.layout === 'single' || count > 1
 }
+
+function drawOriginal(w: number, h: number) {
+  const target = el<HTMLCanvasElement>('original')
+  target.width = w
+  target.height = h
+  const ctx = target.getContext('2d')!
+  ctx.fillStyle = '#f6f5f1'
+  ctx.fillRect(0, 0, w, h)
+  const scale = Math.min(w / source.width, h / source.height)
+  ctx.drawImage(
+    source,
+    (w - source.width * scale) / 2,
+    (h - source.height * scale) / 2,
+    source.width * scale,
+    source.height * scale,
+  )
+}
 function render() {
-  const [w, h] = dimensions(Math.min(1200, Math.round(Math.max(620, preview.clientWidth * 1.4))))
-  if (compare) {
-    preview.width = w
-    preview.height = h
-    const ctx = preview.getContext('2d')!
-    ctx.fillStyle = '#f6f5f1'
-    ctx.fillRect(0, 0, w, h)
-    const scale = Math.min(w / source.width, h / source.height)
-    ctx.drawImage(
-      source,
-      (w - source.width * scale) / 2,
-      (h - source.height * scale) / 2,
-      source.width * scale,
-      source.height * scale,
-    )
-  }
-  else if (scene && activeMaterial === materialName(settings.background, settings.material)) {
+  const host = el('dropzone')
+  const [w, h] = dimensions(
+    Math.min(1200, Math.round(Math.max(620, Math.min(host.clientWidth, host.clientHeight) * 1.6))),
+  )
+  if (scene && activeMaterial === materialName(settings.background, settings.material)) {
     const secondary = getSecondary()
-    if (settings.layout !== 'single' && !secondary)
-      return
-    drawPhoto(preview, source, settings, effectiveScene()!, w, h, secondary)
+    if (settings.layout === 'single' || secondary)
+      drawPhoto(preview, source, settings, effectiveScene()!, w, h, secondary)
   }
+  const layer = el('compare-layer')
+  const show = compare || peek
+  layer.hidden = !show
+  if (!show)
+    return
+  drawOriginal(w, h)
+  layer.classList.toggle('peek', peek)
+  host.style.setProperty('--bx', `${preview.offsetLeft}px`)
+  host.style.setProperty('--by', `${preview.offsetTop}px`)
+  host.style.setProperty('--bw', `${preview.offsetWidth}px`)
+  host.style.setProperty('--bh', `${preview.offsetHeight}px`)
 }
 function schedule() {
   void ensureMaterial()
@@ -303,97 +514,143 @@ function schedule() {
     })
   }
 }
+
+function paintRange(input: HTMLInputElement, value: number) {
+  const key = input.dataset.key as keyof Settings
+  const min = Number(input.min)
+  const max = Number(input.max)
+  input.value = String(value)
+  input.style.setProperty('--p', `${((value - min) / (max - min)) * 100}%`)
+  el(`value-${key}`).textContent = value + (input.dataset.unit ?? '')
+  input.closest('.param')!.classList.toggle('modified', value !== defaults[key])
+}
 function sync() {
-  for (const range of document.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const key = range.dataset.key as keyof Settings
-    range.value = String(settings[key])
-    el(`value-${key}`).textContent = range.value + (range.dataset.unit ?? '')
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[data-key]'))
+    paintRange(input, settings[input.dataset.key as keyof Settings] as number)
+  for (const control of document.querySelectorAll<HTMLElement>('[data-setting]')) {
+    const value = settings[control.dataset.setting as keyof Settings]
+    if (control instanceof HTMLSelectElement) {
+      control.value = String(value)
+    }
+    else if (control instanceof HTMLInputElement) {
+      control.checked = Boolean(value)
+    }
+    else {
+      for (const option of control.querySelectorAll<HTMLElement>('[data-value]')) {
+        const active = option.dataset.value === value
+        option.classList.toggle('active', active)
+        option.setAttribute('aria-pressed', String(active))
+      }
+    }
   }
-  for (const key of [
-    'background',
-    'material',
-    'backgroundColor',
-    'paperColor',
-    'paperSize',
-    'orientation',
-    'paperFit',
-    'layout',
-  ] as const)
-    el<HTMLInputElement>(key).value = settings[key]
-  el<HTMLInputElement>('edge').checked = settings.edge
+  el<HTMLInputElement>('backgroundColor').value = settings.backgroundColor
+  el<HTMLInputElement>('paperColor').value = settings.paperColor
+  for (const swatch of document.querySelectorAll<HTMLButtonElement>('.swatch'))
+    swatch.classList.toggle('selected', swatch.dataset.color === settings.backgroundColor)
   updateComposition()
-  document
-    .querySelectorAll<HTMLButtonElement>('.swatch')
-    .forEach(b => b.classList.toggle('selected', b.dataset.color === settings.backgroundColor))
+  syncExportPreferences()
+  syncPreset()
   schedule()
 }
+
 let saveTimer = 0
 function persist() {
   clearTimeout(saveTimer)
   saveTimer = window.setTimeout(savePreferences, 180)
 }
+function syncHistory() {
+  el<HTMLButtonElement>('undo').disabled = !history.canUndo
+  el<HTMLButtonElement>('redo').disabled = !history.canRedo
+}
+function commit() {
+  history.push({ ...settings })
+  syncHistory()
+  persist()
+}
+function travel(direction: 'undo' | 'redo') {
+  const snapshot = history[direction]()
+  if (!snapshot)
+    return
+  Object.assign(settings, snapshot)
+  sync()
+  syncHistory()
+  persist()
+  status(direction === 'undo'
+    ? '已撤销上一步'
+    : '已重做')
+}
 function changed() {
   persist()
-  document.querySelectorAll('.presets .active').forEach(item => item.classList.remove('active'))
+  syncPreset()
   schedule()
 }
-document.querySelectorAll<HTMLInputElement>('input[data-key]').forEach(input =>
-  input.addEventListener('input', () => {
+
+document.addEventListener('input', (event) => {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement))
+    return
+  if (input.dataset.key) {
     const key = input.dataset.key as keyof Settings
-    Object.assign(settings, {
-      [key]: Number(input.value),
-    })
-    el(`value-${key}`).textContent = input.value + (input.dataset.unit ?? '')
+    const value = Number(input.value)
+    Object.assign(settings, { [key]: value })
+    paintRange(input, value)
     changed()
-  }),
-)
-document.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach(
-  b =>
-    (b.onclick = () => {
-      const key = b.dataset.reset as keyof Settings
-      Object.assign(settings, { [key]: defaults[key] })
-      changed()
-      sync()
-    }),
-)
-for (const key of [
-  'background',
-  'material',
-  'backgroundColor',
-  'paperColor',
-] as const) {
-  el<HTMLInputElement>(key).oninput = () => {
-    settings[key] = el<HTMLInputElement>(key).value
-    if (key === 'background') {
-      settings.material = settings.background === 'wall'
-        ? 'wall'
-        : 'light'
-      settings.backgroundColor
-        = materialColors[materialName(settings.background, settings.material)]
-    }
-    if (key === 'material') {
-      settings.background = settings.material === 'wall'
-        ? 'wall'
-        : 'desk'
-      settings.backgroundColor
-        = materialColors[materialName(settings.background, settings.material)]
-    }
+  }
+  else if (input.id === 'quality') {
+    exportPreferences.quality = Number(input.value)
+    syncExportPreferences()
+    persist()
+  }
+  else if (input.id === 'backgroundColor' || input.id === 'paperColor') {
+    Object.assign(settings, { [input.id]: input.value })
+    changed()
+  }
+  else if (input.id === 'batch-start' || input.id === 'batch-end') {
+    updateBatchCount()
+  }
+})
+document.addEventListener('change', (event) => {
+  const target = event.target
+  if (!(target instanceof HTMLElement))
+    return
+  if (target instanceof HTMLInputElement && target.dataset.key) {
+    commit()
+  }
+  else if (target instanceof HTMLSelectElement && target.dataset.setting) {
+    Object.assign(settings, { [target.dataset.setting]: target.value })
     changed()
     sync()
+    commit()
   }
-}
-el<HTMLInputElement>('edge').oninput = () => {
-  settings.edge = el<HTMLInputElement>('edge').checked
-  changed()
-}
-document.querySelectorAll<HTMLButtonElement>('.swatch').forEach(
-  b =>
-    (b.onclick = () => {
-      settings.backgroundColor = b.dataset.color!
-      changed()
-      sync()
-    }),
-)
+  else if (target instanceof HTMLInputElement && target.dataset.setting) {
+    Object.assign(settings, { [target.dataset.setting]: target.checked })
+    changed()
+    sync()
+    commit()
+  }
+  else if (target.id === 'backgroundColor' || target.id === 'paperColor') {
+    sync()
+    commit()
+  }
+  else if (target.id === 'custom-size') {
+    exportPreferences.customSize = Math.max(
+      256,
+      Math.min(4096, Math.round(Number((target as HTMLInputElement).value) || 2048)),
+    )
+    syncExportPreferences()
+    persist()
+  }
+  else if (target.id === 'second-page') {
+    secondaryPage = Number((target as HTMLSelectElement).value) || 1
+    releaseSecondary()
+    changed()
+    schedule()
+  }
+  else if (target.id === 'page') {
+    void goPage(Number((target as HTMLInputElement).value) || 1)
+  }
+})
+
 const presets: Record<string, Partial<Settings>> = {
   day: {},
   dark: {
@@ -434,32 +691,41 @@ const presets: Record<string, Partial<Settings>> = {
     noise: 13,
   },
 }
-document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach(
-  b =>
-    (b.onclick = () => {
-      const { paperSize, orientation, paperFit, layout } = settings
-      Object.assign(settings, defaults, presets[b.dataset.preset!], {
-        paperSize,
-        orientation,
-        paperFit,
-        layout,
-      })
-      changed()
-      b.classList.add('active')
-      sync()
-    }),
-)
-el('reset').onclick = () => {
-  if (exporting)
-    return
-  clearCustomBackground()
-  clearPreferences()
-  syncExportPreferences()
+function applyPreset(name: string) {
+  const { paperSize, orientation, paperFit, layout } = settings
+  Object.assign(settings, defaults, presets[name], {
+    paperSize,
+    orientation,
+    paperFit,
+    layout,
+  })
   changed()
-  document.querySelector('[data-preset=day]')?.classList.add('active')
   sync()
+  commit()
 }
-el('random').onclick = () => {
+/** A preset card is highlighted only while the current parameters match it exactly. */
+function syncPreset() {
+  const { paperSize, orientation, paperFit, layout } = settings
+  const current = JSON.stringify(settings)
+  for (const card of document.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+    const preset = {
+      ...defaults,
+      ...presets[card.dataset.preset!],
+      paperSize,
+      orientation,
+      paperFit,
+      layout,
+    }
+    card.classList.toggle('active', JSON.stringify(preset) === current)
+  }
+}
+function resetParam(key: keyof Settings) {
+  Object.assign(settings, { [key]: defaults[key] })
+  changed()
+  sync()
+  commit()
+}
+function randomize() {
   const r = (a: number, b: number) => Math.round(a + Math.random() * (b - a))
   Object.assign(settings, {
     angle: r(-24, 24),
@@ -477,31 +743,193 @@ el('random').onclick = () => {
   })
   changed()
   sync()
+  commit()
 }
-el('compare').onclick = () => {
-  compare = !compare
-  el('compare').textContent = compare ? '查看实拍' : '查看原图'
+function setPeek(value: boolean) {
+  if (peek === value)
+    return
+  peek = value
+  el('compare').setAttribute('aria-pressed', String(value))
   schedule()
+}
+function setCompare(value: boolean) {
+  compare = value
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+    const active = (button.dataset.view === 'split') === value
+    button.classList.toggle('active', active)
+    button.setAttribute('aria-pressed', String(active))
+  }
+  schedule()
+}
+function setSplit(value: number) {
+  split = Math.min(100, Math.max(0, Math.round(value)))
+  el('compare-layer').style.setProperty('--split', `${split}%`)
+  el('split-handle').setAttribute('aria-valuenow', String(split))
+}
+function activateTab(id: string, focus = false) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
+    const active = button.dataset.tab === id
+    button.setAttribute('aria-selected', String(active))
+    button.tabIndex = active
+      ? 0
+      : -1
+    if (active && focus)
+      button.focus()
+  }
+  for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]'))
+    panel.hidden = panel.dataset.panel !== id
+  const tab = tabs.find(([tabId]) => tabId === id)
+  el('panel-title').textContent = tab ? tab[1] : '导出'
+  el('panel-desc').textContent = tab ? tab[3] : '格式、分辨率与批量打包'
+  el('panel-scroll').scrollTop = 0
 }
 
-for (const key of [
-  'paperSize',
-  'orientation',
-  'paperFit',
-  'layout',
-] as const) {
-  el<HTMLSelectElement>(key).onchange = () => {
-    settings[key] = el<HTMLSelectElement>(key).value
+document.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button')
+  if (!button)
+    return
+  const group = button.closest<HTMLElement>('[data-setting], [data-export]')
+  if (button.dataset.preset) {
+    applyPreset(button.dataset.preset)
+  }
+  else if (button.dataset.reset) {
+    resetParam(button.dataset.reset as keyof Settings)
+  }
+  else if (button.dataset.color) {
+    Object.assign(settings, { backgroundColor: button.dataset.color })
     changed()
     sync()
+    commit()
   }
-}
-el<HTMLSelectElement>('second-page').onchange = () => {
-  secondaryPage = Number(el<HTMLSelectElement>('second-page').value) || 1
-  releaseSecondary()
+  else if (button.dataset.tab) {
+    activateTab(button.dataset.tab)
+  }
+  else if (button.dataset.view) {
+    setCompare(button.dataset.view === 'split')
+  }
+  else if (button.dataset.range) {
+    const count = countSources()
+    el<HTMLInputElement>('batch-start').value = button.dataset.range === 'all'
+      ? '1'
+      : String(currentPage)
+    el<HTMLInputElement>('batch-end').value = button.dataset.range === 'all'
+      ? String(count)
+      : String(currentPage)
+    updateBatchCount()
+  }
+  else if (group?.dataset.setting && button.dataset.value) {
+    if (group.dataset.setting === 'material') {
+      const material = button.dataset.value as MaterialName
+      Object.assign(settings, {
+        material,
+        background: material === 'wall'
+          ? 'wall'
+          : 'desk',
+        backgroundColor: materialColors[material],
+      })
+    }
+    else {
+      Object.assign(settings, { [group.dataset.setting]: button.dataset.value })
+    }
+    changed()
+    sync()
+    commit()
+  }
+  else if (group?.dataset.export && button.dataset.value) {
+    Object.assign(exportPreferences, { [group.dataset.export]: button.dataset.value })
+    syncExportPreferences()
+    persist()
+  }
+})
+document.addEventListener('dblclick', (event) => {
+  const input = event.target
+  if (input instanceof HTMLInputElement && input.dataset.key)
+    resetParam(input.dataset.key as keyof Settings)
+})
+
+el('reset').onclick = () => {
+  if (exporting)
+    return
+  clearCustomBackground()
+  clearPreferences()
   changed()
-  schedule()
+  sync()
+  commit()
 }
+for (const id of ['random', 'random-preset', 'random-mobile'])
+  el(id).onclick = randomize
+el('undo').onclick = () => travel('undo')
+el('redo').onclick = () => travel('redo')
+el('shortcuts-open').onclick = () => el<HTMLDialogElement>('shortcuts-dialog').showModal()
+el('shortcuts-close').onclick = () => el<HTMLDialogElement>('shortcuts-dialog').close()
+
+const hold = el('compare')
+hold.addEventListener('pointerdown', (event) => {
+  if (event.button === 0)
+    setPeek(true)
+})
+for (const type of ['pointerup', 'pointerleave', 'pointercancel'] as const) {
+  hold.addEventListener(type, () => setPeek(false))
+}
+hold.addEventListener('click', (event) => {
+  // Keyboard activation has no pointer events, so it toggles until focus leaves.
+  if (event.detail === 0)
+    setPeek(!peek)
+})
+hold.addEventListener('blur', () => setPeek(false))
+
+const handle = el('split-handle')
+let dragging = false
+handle.addEventListener('pointerdown', (event) => {
+  dragging = true
+  handle.setPointerCapture(event.pointerId)
+})
+handle.addEventListener('pointermove', (event) => {
+  if (!dragging)
+    return
+  const box = el('compare-layer').getBoundingClientRect()
+  if (box.width)
+    setSplit(((event.clientX - box.left) / box.width) * 100)
+})
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  handle.addEventListener(type, () => {
+    dragging = false
+  })
+}
+handle.addEventListener('keydown', (event) => {
+  const step = event.key === 'ArrowLeft'
+    ? -5
+    : event.key === 'ArrowRight'
+      ? 5
+      : event.key === 'Home'
+        ? -100
+        : event.key === 'End'
+          ? 100
+          : 0
+  if (!step)
+    return
+  event.preventDefault()
+  setSplit(split + step)
+})
+
+el('rail')
+  .addEventListener('keydown', (event) => {
+    const order = [
+      ...document.querySelectorAll<HTMLButtonElement>('[data-tab]'),
+    ]
+    const index = order.findIndex(button => button.dataset.tab === document.activeElement?.getAttribute('data-tab'))
+    const step = event.key === 'ArrowDown' || event.key === 'ArrowRight'
+      ? 1
+      : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+        ? -1
+        : 0
+    if (index < 0 || !step)
+      return
+    event.preventDefault()
+    const next = order[(index + step + order.length) % order.length]
+    activateTab(next.dataset.tab!, true)
+  })
+
 el('background-upload').onclick = () => {
   if (!exporting)
     el<HTMLInputElement>('background-file').click()
@@ -564,9 +992,9 @@ el<HTMLInputElement>('background-file').onchange = async () => {
   }
   catch (e) {
     if (ticket === customTicket) {
-      status(`背景导入失败：${e instanceof Error
+      report(`背景导入失败：${e instanceof Error
         ? e.message
-        : String(e)}`)
+        : String(e)}`, 'error')
     }
   }
 }
@@ -593,9 +1021,12 @@ function showPages() {
     el('total').textContent = `/ ${count}`
     el<HTMLButtonElement>('prev').disabled = currentPage <= 1
     el<HTMLButtonElement>('next').disabled = currentPage >= count
-    document
-      .querySelectorAll<HTMLButtonElement>('.thumb')
-      .forEach(b => b.classList.toggle('selected', Number(b.dataset.page) === currentPage))
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.thumb')) {
+      const selected = Number(button.dataset.page) === currentPage
+      button.classList.toggle('selected', selected)
+      if (selected)
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
   }
   el('filename').textContent = sourceName(currentPage)
   updateComposition()
@@ -645,9 +1076,9 @@ async function goPage(number: number) {
   }
   catch (e) {
     if (ticket === request) {
-      status(`页面加载失败：${e instanceof Error
+      report(`页面加载失败：${e instanceof Error
         ? e.message
-        : String(e)}`)
+        : String(e)}`, 'error')
     }
   }
   finally {
@@ -657,6 +1088,18 @@ async function goPage(number: number) {
     }
   }
 }
+function createThumb(index: number, label: string) {
+  const button = document.createElement('button')
+  button.className = 'thumb'
+  button.dataset.page = String(index)
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.onclick = () => void goPage(index)
+  const badge = document.createElement('span')
+  badge.textContent = String(index)
+  button.append(badge)
+  return button
+}
 async function thumbnails(pdf: PDFDocumentProxy) {
   const holder = el('thumbs')
   holder.replaceChildren()
@@ -665,12 +1108,7 @@ async function thumbnails(pdf: PDFDocumentProxy) {
   for (let i = 1; i <= pdf.numPages; i++) {
     if (ticket !== thumbnailRequest)
       return
-    const button = document.createElement('button')
-    button.className = 'thumb'
-    button.dataset.page = String(i)
-    button.textContent = String(i)
-    button.onclick = () => void goPage(i)
-    holder.append(button)
+    holder.append(createThumb(i, `第 ${i} 页`))
     if (i > 16)
       continue
     try {
@@ -678,7 +1116,7 @@ async function thumbnails(pdf: PDFDocumentProxy) {
       await result.task.promise
       if (ticket !== thumbnailRequest)
         return
-      button.prepend(result.canvas)
+      holder.children[i - 1].prepend(result.canvas)
     }
     catch {
       if (ticket !== thumbnailRequest)
@@ -700,15 +1138,7 @@ function showImageList() {
   const holder = el('thumbs')
   holder.replaceChildren()
   holder.hidden = imageFiles.length < 2
-  imageFiles.forEach((file, i) => {
-    const button = document.createElement('button')
-    button.className = 'thumb'
-    button.dataset.page = String(i + 1)
-    button.textContent = file.name
-    button.title = file.name
-    button.onclick = () => void goPage(i + 1)
-    holder.append(button)
-  })
+  imageFiles.forEach((file, i) => holder.append(createThumb(i + 1, file.name)))
 }
 async function load(files: File[]) {
   if (!files.length || exporting) {
@@ -717,7 +1147,7 @@ async function load(files: File[]) {
     return
   }
   if (files.some(isPdf) && !(files.length === 1 && isPdf(files[0]))) {
-    status('请选择单份 PDF，或一次导入多张图片')
+    report('请选择单份 PDF，或一次导入多张图片', 'error')
     return
   }
   const ticket = ++request
@@ -796,15 +1226,15 @@ async function load(files: File[]) {
       replaceSource(image)
     }
     showPages()
-    status('实时预览')
+    report('导入完成', 'success')
   }
   catch (e) {
     if (nextPdf)
       void nextPdf.loadingTask.destroy()
     if (ticket === request) {
-      status(`导入失败：${e instanceof Error
+      report(`导入失败：${e instanceof Error
         ? e.message
-        : String(e)}`)
+        : String(e)}`, 'error')
     }
   }
   finally {
@@ -815,66 +1245,81 @@ async function load(files: File[]) {
     }
   }
 }
-el('upload').onclick = () => fileInput.click()
+for (const id of ['upload', 'upload-mobile'])
+  el(id).onclick = () => fileInput.click()
 fileInput.onchange = () => void load(Array.from(fileInput.files ?? []))
-const drop = el('dropzone')
-drop.addEventListener('dragover', (e) => {
-  e.preventDefault()
-  drop.classList.add('drag')
+const overlay = el('drop-overlay')
+let dragDepth = 0
+function carriesFiles(event: DragEvent) {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files')
+}
+window.addEventListener('dragenter', (event) => {
+  if (!carriesFiles(event))
+    return
+  event.preventDefault()
+  dragDepth++
+  overlay.hidden = false
 })
-drop.addEventListener('dragleave', () => drop.classList.remove('drag'))
-drop.addEventListener('drop', (e) => {
-  e.preventDefault()
-  drop.classList.remove('drag')
-  void load(Array.from(e.dataTransfer?.files ?? []))
+window.addEventListener('dragover', (event) => {
+  if (carriesFiles(event))
+    event.preventDefault()
 })
-document.addEventListener('paste', (e) => {
-  const files = Array.from(e.clipboardData?.files ?? []).filter(f => isImage(f) || isPdf(f))
+window.addEventListener('dragleave', (event) => {
+  if (!carriesFiles(event))
+    return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (!dragDepth)
+    overlay.hidden = true
+})
+window.addEventListener('drop', (event) => {
+  if (!carriesFiles(event))
+    return
+  event.preventDefault()
+  dragDepth = 0
+  overlay.hidden = true
+  void load(Array.from(event.dataTransfer?.files ?? []))
+})
+document.addEventListener('paste', (event) => {
+  const files = Array.from(event.clipboardData?.files ?? []).filter(f => isImage(f) || isPdf(f))
   if (files.length) {
-    e.preventDefault()
+    event.preventDefault()
     void load(files)
   }
 })
 el('prev').onclick = () => void goPage(currentPage - 1)
 el('next').onclick = () => void goPage(currentPage + 1)
-el<HTMLInputElement>('page').onchange = e =>
-  void goPage(Number((e.target as HTMLInputElement).value) || 1)
-function syncExportPreferences() {
-  el<HTMLSelectElement>('format').value = exportPreferences.format
-  el<HTMLSelectElement>('resolution').value = exportPreferences.resolution
-  el<HTMLInputElement>('custom-size').value = String(exportPreferences.customSize)
-  el<HTMLInputElement>('quality').value = String(exportPreferences.quality)
-  el('quality-row').hidden = exportPreferences.format === 'png'
-  el('custom-row').hidden = exportPreferences.resolution !== 'custom'
-  el('quality-value').textContent = `${exportPreferences.quality}%`
-}
-el<HTMLSelectElement>('format').onchange = () => {
-  exportPreferences.format = el<HTMLSelectElement>('format').value
-  syncExportPreferences()
-  persist()
-}
-el<HTMLSelectElement>('resolution').onchange = () => {
-  exportPreferences.resolution = el<HTMLSelectElement>('resolution').value
-  syncExportPreferences()
-  persist()
-}
-el<HTMLInputElement>('custom-size').onchange = () => {
-  exportPreferences.customSize = Math.max(
-    256,
-    Math.min(4096, Math.round(Number(el<HTMLInputElement>('custom-size').value) || 2048)),
-  )
-  syncExportPreferences()
-  persist()
-}
-el<HTMLInputElement>('quality').oninput = () => {
-  exportPreferences.quality = Number(el<HTMLInputElement>('quality').value)
-  syncExportPreferences()
-  persist()
-}
+
 function exportLong() {
   return exportPreferences.resolution === 'custom'
     ? exportPreferences.customSize
     : Number(exportPreferences.resolution)
+}
+function syncExportPreferences() {
+  for (const control of document.querySelectorAll<HTMLElement>('[data-export]')) {
+    const value = String(exportPreferences[control.dataset.export as keyof typeof exportPreferences])
+    for (const option of control.querySelectorAll<HTMLElement>('[data-value]')) {
+      const active = option.dataset.value === value
+      option.classList.toggle('active', active)
+      option.setAttribute('aria-pressed', String(active))
+    }
+  }
+  el<HTMLInputElement>('custom-size').value = String(exportPreferences.customSize)
+  el('quality-row').hidden = exportPreferences.format === 'png'
+  const quality = el<HTMLInputElement>('quality')
+  quality.value = String(exportPreferences.quality)
+  quality.style.setProperty('--p', `${((exportPreferences.quality - 40) / 60) * 100}%`)
+  el('quality-value').textContent = `${exportPreferences.quality}%`
+  const long = exportLong()
+  const [w, h] = dimensions(long)
+  const format = exportPreferences.format === 'jpeg'
+    ? 'JPG'
+    : 'PNG'
+  const detail = exportPreferences.format === 'jpeg'
+    ? ` · 质量 ${exportPreferences.quality}%`
+    : ' · 无损'
+  el('spec').textContent = `${w} × ${h} · ${format}`
+  el('summary-size').textContent = `${w} × ${h} 像素`
+  el('summary-format').textContent = `${format} 格式${detail} · 长边 ${long} px`
 }
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -927,18 +1372,36 @@ function readyForExport() {
   }
   return true
 }
+function setLabel(id: string, text: string) {
+  el(id).querySelector('span')!.textContent = text
+}
+function setProgress(value: number) {
+  const bar = el('progress')
+  bar.style.setProperty('--progress', String(value))
+  bar.style.setProperty('--progress-opacity', value > 0 && value < 1
+    ? '1'
+    : '0')
+}
 function setExporting(value: boolean) {
   exporting = value
-  const save = el<HTMLButtonElement>('save')
-  const batch = el<HTMLButtonElement>('batch-open')
-  save.disabled = value
-  save.textContent = value ? '正在生成…' : '保存图片 ↓'
-  batch.textContent = value ? '取消导出' : '批量导出'
+  for (const id of ['save', 'save-mobile', 'export-save']) {
+    el<HTMLButtonElement>(id).disabled = value
+    setLabel(id, value ? '正在生成…' : '保存图片')
+  }
+  for (const [id, idle, busy] of [
+    ['batch-open', '批量导出', '取消导出'],
+    ['batch-open-mobile', '批量', '取消'],
+    ['export-batch', '批量导出 ZIP', '取消导出'],
+  ] as const) {
+    setLabel(id, value ? busy : idle)
+  }
+  if (!value)
+    setProgress(0)
 }
 function breathe() {
   return new Promise<void>(resolve => setTimeout(resolve, 0))
 }
-el('save').onclick = async () => {
+async function savePhoto() {
   if (!readyForExport())
     return
   setExporting(true)
@@ -981,16 +1444,16 @@ el('save').onclick = async () => {
           ? 'jpg'
           : 'png'}`,
       )
-      status('图片已生成')
+      report('图片已生成', 'success')
     }
     else {
       status('已取消导出')
     }
   }
   catch (e) {
-    status(`导出失败：${e instanceof Error
+    report(`导出失败：${e instanceof Error
       ? e.message
-      : String(e)}`)
+      : String(e)}`, 'error')
   }
   finally {
     if (first !== original && first instanceof ImageBitmap)
@@ -1006,10 +1469,10 @@ function updateBatchCount() {
   const end = Number(el<HTMLInputElement>('batch-end').value)
   el('batch-count').textContent
     = start >= 1 && end >= start && end <= countSources()
-      ? `将生成 ${end - start + 1} 张照片`
-      : '请选择有效范围'
+      ? `将生成 ${end - start + 1} 张照片，格式与分辨率沿用导出设置。`
+      : `请选择 1 – ${countSources()} 之间的有效范围`
 }
-el('batch-open').onclick = () => {
+function openBatch() {
   if (exporting) {
     batchCancelled = true
     status('正在取消…')
@@ -1024,9 +1487,11 @@ el('batch-open').onclick = () => {
   updateBatchCount()
   batchDialog.showModal()
 }
+for (const id of ['batch-open', 'batch-open-mobile', 'export-batch'])
+  el(id).onclick = openBatch
+for (const id of ['save', 'save-mobile', 'export-save'])
+  el(id).onclick = () => void savePhoto()
 el('batch-close').onclick = () => batchDialog.close()
-el<HTMLInputElement>('batch-start').oninput = updateBatchCount
-el<HTMLInputElement>('batch-end').oninput = updateBatchCount
 el<HTMLFormElement>('batch-form').onsubmit = async (event) => {
   event.preventDefault()
   if (!readyForExport())
@@ -1044,7 +1509,7 @@ el<HTMLFormElement>('batch-form').onsubmit = async (event) => {
     return
   }
   if (end - start + 1 > 65535) {
-    status('一次 ZIP 最多支持 65535 个文件，请缩小范围')
+    report('一次 ZIP 最多支持 65535 个文件，请缩小范围', 'error')
     batchDialog.close()
     return
   }
@@ -1058,13 +1523,15 @@ el<HTMLFormElement>('batch-form').onsubmit = async (event) => {
   const long = exportLong()
   const format = exportPreferences.format
   const quality = exportPreferences.quality
+  const total = end - start + 1
   const entries: { name: string, blob: Blob }[] = []
   let bytes = 0
   try {
     for (let index = start; index <= end; index++) {
       if (batchCancelled)
         break
-      status(`批量生成 ${index - start + 1} / ${end - start + 1}`)
+      status(`批量生成 ${index - start + 1} / ${total}`)
+      setProgress((index - start) / total)
       await breathe()
       const src = await loadPageContent(pdf, files, index, long)
       try {
@@ -1091,33 +1558,132 @@ el<HTMLFormElement>('batch-form').onsubmit = async (event) => {
       return
     }
     status('正在打包 ZIP…')
+    setProgress(0.98)
     await breathe()
     const archive = await zipImages(entries)
     if (!batchCancelled) {
       download(archive, `paper-cast-${baseName(name)}-${start}-${end}.zip`)
-      status(`已生成 ${entries.length} 张照片`)
+      report(`已生成 ${entries.length} 张照片`, 'success')
     }
     else {
       status('已取消批量导出')
     }
   }
   catch (e) {
-    status(`批量导出失败：${e instanceof Error
+    report(`批量导出失败：${e instanceof Error
       ? e.message
-      : String(e)}`)
+      : String(e)}`, 'error')
   }
   finally {
     setExporting(false)
   }
 }
+for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog')) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog)
+      dialog.close()
+  })
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.altKey)
+    return
+  const target = event.target as HTMLElement
+  const typing = target instanceof HTMLInputElement && !['range', 'checkbox'].includes(target.type)
+  const key = event.key.toLowerCase()
+  if (event.metaKey || event.ctrlKey) {
+    if (key === 'o') {
+      event.preventDefault()
+      fileInput.click()
+    }
+    else if (key === 's') {
+      event.preventDefault()
+      void savePhoto()
+    }
+    else if (key === 'e') {
+      event.preventDefault()
+      openBatch()
+    }
+    else if (key === 'z' && !typing) {
+      event.preventDefault()
+      travel(event.shiftKey ? 'redo' : 'undo')
+    }
+    else if (key === 'y' && !typing) {
+      event.preventDefault()
+      travel('redo')
+    }
+    return
+  }
+  if (typing || event.repeat || document.querySelector('dialog[open]'))
+    return
+  const onControl = target.closest('button, select, input, [role="slider"], [role="tab"]')
+  if (event.code === 'Space') {
+    if (onControl)
+      return
+    event.preventDefault()
+    spacePeek = true
+    setPeek(true)
+  }
+  else if (key === 'arrowleft' || key === 'arrowright') {
+    if (onControl)
+      return
+    event.preventDefault()
+    void goPage(currentPage + (key === 'arrowleft'
+      ? -1
+      : 1))
+  }
+  else if (key === 'r') {
+    randomize()
+  }
+  else if (key === '\\') {
+    setCompare(!compare)
+  }
+  else if (key === '?') {
+    el<HTMLDialogElement>('shortcuts-dialog').showModal()
+  }
+  else if (key >= '1' && key <= '5') {
+    applyPreset(presetLabels[Number(key) - 1][0])
+  }
+})
+document.addEventListener('keyup', (event) => {
+  if (event.code === 'Space' && spacePeek) {
+    spacePeek = false
+    setPeek(false)
+  }
+})
+
+async function paintPresets() {
+  for (const card of document.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+    const options: Settings = {
+      ...defaults,
+      ...presets[card.dataset.preset!],
+      paperSize: 'original',
+      orientation: 'auto',
+      paperFit: 'contain',
+      layout: 'single',
+    }
+    try {
+      const material = await loadMaterial(materialName(options.background, options.material))
+      const [w, h] = dimensions(300, presetSource, options)
+      drawPhoto(card.querySelector('canvas')!, presetSource, options, material, w, h)
+    }
+    catch {
+      /* The card keeps its placeholder color when a material fails to load. */
+    }
+    await breathe()
+  }
+}
+
 window.addEventListener('pagehide', savePreferences)
 new ResizeObserver(() => schedule()).observe(el('dropzone'))
-syncExportPreferences()
+setSplit(split)
+history.reset({ ...settings })
 sync()
+window.setTimeout(() => void paintPresets(), 600)
 
 function indicateOfflineReady() {
   const label = el('offline-status')
-  label.textContent = '● 离线可用'
+  label.textContent = '离线可用'
   label.title = '应用与摄影素材已保存在本设备，可以离线使用'
 }
 

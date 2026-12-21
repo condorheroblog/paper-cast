@@ -27,7 +27,9 @@
     <title>纸映 · 落地说明</title>
     <style>
       :root {
-        font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        font-family: Inter, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+        font-synthesis: none;
+        -webkit-font-smoothing: antialiased;
         color-scheme: light;
         color: var(--text);
         background: var(--page);
@@ -38,6 +40,7 @@
         --text: #22342b;
         --text-secondary: #4b5b50;
         --muted: #69766e;
+        --text-subtle: #78837b;
         --green: #2b614a;
         --primary-bg: #2b614a;
         --primary-hover: #224f3c;
@@ -46,7 +49,19 @@
         --accent-surface: #e7efe5;
         --accent-border: #a7bca7;
         --focus-ring: #608b70;
+        --preview-bg: #e6e5de;
+        --preview-line: #d9ddd3;
         --control-shadow: #334b3540;
+        --preview-shadow: #28382b30;
+        --hairline: color-mix(in srgb, var(--text) 9%, transparent);
+        --shadow-sm:
+          0 1px 2px color-mix(in srgb, var(--text) 8%, transparent),
+          0 4px 12px color-mix(in srgb, var(--text) 6%, transparent);
+        --r-sm: 8px;
+        --r-md: 10px;
+        --r-lg: 14px;
+        --r-full: 999px;
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
       }
       :root[data-theme='dark'] {
         color-scheme: dark;
@@ -57,6 +72,7 @@
         --text: #edf1eb;
         --text-secondary: #c7d1c8;
         --muted: #9eafa3;
+        --text-subtle: #889a8d;
         --green: #a5d8b5;
         --primary-bg: #86bc94;
         --primary-hover: #a1d2ad;
@@ -65,215 +81,539 @@
         --accent-surface: #2d4335;
         --accent-border: #52745b;
         --focus-ring: #a5d8b5;
+        --preview-bg: #0f1512;
+        --preview-line: #313e34;
         --control-shadow: #0006;
+        --preview-shadow: #0008;
       }
       *,
-      *:before,
-      *:after {
+      *::before,
+      *::after {
         box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        -webkit-tap-highlight-color: transparent;
       }
       body {
         margin: 0;
         min-width: 320px;
       }
-      a:focus-visible,
-      button:focus-visible {
+      :focus-visible {
         outline: 2px solid var(--focus-ring);
-        outline-offset: 3px;
+        outline-offset: 2px;
       }
+      .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+      }
+
+      /* ---------- Topbar ---------- */
       .topbar {
-        height: 72px;
-        background: var(--surface);
-        border-bottom: 1px solid var(--line);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 clamp(20px, 5vw, 72px);
-        gap: 20px;
         position: sticky;
         top: 0;
-        z-index: 1;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        color: var(--text);
-        font-size: 25px;
-        font-weight: 750;
-        letter-spacing: -0.04em;
-      }
-      .brand small {
-        display: block;
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        color: var(--muted);
-      }
-      .topbar-actions {
+        z-index: 20;
         display: flex;
         align-items: center;
         gap: 12px;
+        height: 60px;
+        padding: 0 clamp(16px, 5vw, 56px);
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        backdrop-filter: blur(10px);
       }
-      .text-button {
-        background: none;
-        border: none;
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: var(--r-sm);
+        color: var(--text);
+        text-decoration: none;
+      }
+      .brand img {
+        display: block;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+      }
+      .brand span {
+        font-size: 17px;
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+      }
+      .brand small {
+        display: block;
+        margin-top: 3px;
+        font-size: 9px;
+        font-weight: 650;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .nav {
+        display: flex;
+        gap: 2px;
+        margin-left: 8px;
+      }
+      .nav a {
+        padding: 7px 11px;
+        border-radius: var(--r-sm);
         color: var(--text-secondary);
-        font-size: 14px;
-        padding: 8px 10px;
-        border-radius: 8px;
-        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        transition:
+          background-color 0.15s var(--ease),
+          color 0.15s var(--ease);
       }
-      .text-button:hover {
+      .nav a:hover {
         background: var(--surface-hover);
+        color: var(--green);
       }
-      .primary,
-      .secondary {
+      .spacer {
+        flex: 1;
+      }
+
+      /* ---------- Buttons and controls ---------- */
+      .btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        padding: 10px 22px;
-        border-radius: 12px;
-        font-size: 15px;
-        font-weight: 650;
-        text-decoration: none;
+        gap: 7px;
+        height: 36px;
+        padding: 0 14px;
         border: 1px solid transparent;
+        border-radius: var(--r-sm);
+        background: none;
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1;
+        text-decoration: none;
+        white-space: nowrap;
         cursor: pointer;
+        transition:
+          background-color 0.15s var(--ease),
+          border-color 0.15s var(--ease),
+          color 0.15s var(--ease),
+          transform 0.1s var(--ease);
       }
-      .primary {
+      .btn.primary {
         background: var(--primary-bg);
         color: var(--primary-text);
-        box-shadow: 0 2px 8px var(--control-shadow);
+        box-shadow:
+          0 1px 2px var(--control-shadow),
+          inset 0 1px 0 color-mix(in srgb, var(--primary-text) 16%, transparent);
       }
-      .primary:hover {
+      .btn.primary:hover {
         background: var(--primary-hover);
       }
-      .secondary {
-        background: var(--surface);
-        color: var(--text-secondary);
+      .btn.secondary {
         border-color: var(--line);
+        background: var(--surface);
       }
-      .secondary:hover {
+      .btn.secondary:hover {
+        border-color: var(--accent-border);
         background: var(--surface-hover);
+        color: var(--green);
       }
+      .btn.lg {
+        height: 44px;
+        padding: 0 20px;
+        border-radius: var(--r-md);
+        font-size: 15px;
+      }
+      .btn:active {
+        transform: scale(0.975);
+      }
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: var(--surface-soft);
+      }
+      .seg button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 650;
+        line-height: 1;
+        cursor: pointer;
+        transition:
+          background-color 0.15s var(--ease),
+          color 0.15s var(--ease),
+          box-shadow 0.15s var(--ease);
+      }
+      .seg button:hover {
+        color: var(--text);
+      }
+      .seg button.active {
+        background: var(--surface);
+        color: var(--green);
+        box-shadow:
+          0 1px 2px var(--control-shadow),
+          0 0 0 1px var(--hairline);
+      }
+      .seg button .icon {
+        width: 14px;
+        height: 14px;
+      }
+
+      /* ---------- Layout ---------- */
       main {
-        max-width: 1080px;
+        max-width: 1120px;
         margin: 0 auto;
-        padding: 0 clamp(20px, 5vw, 32px);
+        padding: 0 clamp(16px, 5vw, 56px);
       }
       .hero {
-        padding: clamp(56px, 9vw, 110px) 0 clamp(40px, 6vw, 72px);
-        max-width: 720px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        align-items: center;
+        gap: clamp(28px, 5vw, 64px);
+        padding: clamp(44px, 8vw, 96px) 0 clamp(36px, 6vw, 64px);
       }
       .eyebrow {
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.14em;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 12px;
+        border-radius: var(--r-full);
+        background: var(--accent-surface);
         color: var(--green);
-        text-transform: uppercase;
+        font-size: 12px;
+        font-weight: 650;
       }
-      .hero h1 {
-        font-size: clamp(32px, 5.4vw, 52px);
-        line-height: 1.18;
-        letter-spacing: -0.03em;
-        margin: 14px 0 18px;
+      h1 {
+        margin: 18px 0;
+        font-size: clamp(34px, 5.2vw, 56px);
+        font-weight: 780;
+        line-height: 1.12;
+        letter-spacing: -0.035em;
       }
       .lead {
-        font-size: clamp(15px, 2vw, 17px);
-        line-height: 1.85;
+        max-width: 54ch;
+        margin: 0 0 28px;
         color: var(--text-secondary);
-        margin: 0 0 30px;
+        font-size: clamp(15px, 1.6vw, 17px);
+        line-height: 1.8;
       }
       .hero-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 14px;
+        gap: 12px;
       }
+      .trust {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-top: 24px;
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .trust span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .trust .icon {
+        width: 15px;
+        height: 15px;
+        color: var(--green);
+      }
+
+      /* ---------- Hero visual: a real desk photograph with a paper sheet ---------- */
+      .shot {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--preview-bg) url('materials/desk-light.webp') center / cover no-repeat;
+        box-shadow:
+          0 30px 80px var(--preview-shadow),
+          0 0 0 1px var(--hairline);
+        overflow: hidden;
+      }
+      .shot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(255, 251, 235, 0.16), rgba(21, 21, 19, 0.22));
+      }
+      .sheet {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 1;
+        display: grid;
+        align-content: start;
+        gap: 2.6cqh;
+        width: 46%;
+        aspect-ratio: 210 / 297;
+        padding: 9% 9% 8%;
+        container-type: size;
+        border-radius: 2px;
+        background: linear-gradient(160deg, #fffdf4, #e7e4db);
+        box-shadow:
+          14px 22px 38px rgba(20, 18, 14, 0.38),
+          2px 3px 6px rgba(20, 18, 14, 0.3);
+        transform: translate(-50%, -50%) rotate(-5deg);
+        transition: transform 0.5s var(--ease);
+      }
+      .shot:hover .sheet {
+        transform: translate(-50%, -50%) rotate(-2deg) scale(1.02);
+      }
+      .sheet b {
+        display: block;
+        width: 46%;
+        height: 6cqh;
+        border-radius: 2px;
+        background: #22342b;
+      }
+      .sheet i {
+        display: block;
+        height: 1.5cqh;
+        border-radius: 2px;
+        background: #c9cdc4;
+      }
+      .sheet i:nth-child(3) {
+        width: 82%;
+      }
+      .sheet i:nth-child(4) {
+        width: 68%;
+      }
+      .sheet figure {
+        margin: 1.5cqh 0;
+        aspect-ratio: 16 / 7;
+        border-radius: 2px;
+        background:
+          radial-gradient(circle at 72% 36%, #d9dcce 0 9%, transparent 10%),
+          linear-gradient(160deg, transparent 52%, #3c584d 52%),
+          linear-gradient(200deg, #7c8e7e 0 58%, #596f62 58%);
+      }
+      .shot-tag {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: var(--r-full);
+        background: color-mix(in srgb, var(--text) 78%, transparent);
+        color: var(--surface);
+        font-size: 11.5px;
+        font-weight: 650;
+      }
+
+      /* ---------- Sections ---------- */
       .block {
-        padding: clamp(28px, 5vw, 48px) 0;
+        padding: clamp(32px, 5vw, 56px) 0;
         border-top: 1px solid var(--line);
       }
-      .block h2 {
-        font-size: clamp(22px, 3.2vw, 28px);
+      .block-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .block-head h2 {
+        margin: 0;
+        font-size: clamp(22px, 3vw, 28px);
         letter-spacing: -0.02em;
-        margin: 0 0 22px;
+      }
+      .block-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13.5px;
       }
       .cards {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
         gap: 16px;
       }
       .card {
-        background: var(--surface);
+        padding: 20px 22px 22px;
         border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 22px 24px;
-        box-shadow: 0 1px 4px var(--control-shadow);
+        border-radius: var(--r-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-sm);
+        transition:
+          border-color 0.15s,
+          transform 0.15s var(--ease);
+      }
+      .card:hover {
+        border-color: var(--accent-border);
+        transform: translateY(-2px);
+      }
+      .card .glyph {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        margin-bottom: 14px;
+        border: 1px solid color-mix(in srgb, var(--accent-border) 55%, transparent);
+        border-radius: var(--r-md);
+        background: var(--accent-surface);
+        color: var(--green);
+      }
+      .card .glyph .icon {
+        width: 18px;
+        height: 18px;
       }
       .card h3 {
-        margin: 0 0 10px;
-        font-size: 17px;
-        color: var(--text);
+        margin: 0 0 8px;
+        font-size: 16px;
       }
       .card p {
         margin: 0;
-        font-size: 14.5px;
-        line-height: 1.8;
         color: var(--text-secondary);
+        font-size: 14px;
+        line-height: 1.75;
       }
       .steps {
-        list-style: none;
-        counter-reset: step;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
+        gap: 16px;
         margin: 0;
         padding: 0;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 16px;
+        list-style: none;
+        counter-reset: step;
       }
       .steps li {
-        background: var(--surface-soft);
+        padding: 20px 22px 22px;
         border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 22px 24px;
+        border-radius: var(--r-lg);
+        background: var(--surface-soft);
         counter-increment: step;
       }
       .steps li::before {
-        content: counter(step);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
+        content: counter(step, decimal-leading-zero);
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin-bottom: 14px;
+        border: 1px solid color-mix(in srgb, var(--accent-border) 55%, transparent);
         border-radius: 50%;
-        background: var(--accent-surface);
-        border: 1px solid var(--accent-border);
+        background: var(--surface);
         color: var(--green);
+        font-size: 12px;
         font-weight: 750;
-        margin-bottom: 12px;
+        font-variant-numeric: tabular-nums;
       }
       .steps h3 {
         margin: 0 0 8px;
-        font-size: 17px;
+        font-size: 16px;
       }
       .steps p {
         margin: 0;
-        font-size: 14.5px;
-        line-height: 1.8;
         color: var(--text-secondary);
+        font-size: 14px;
+        line-height: 1.75;
       }
-      .footer {
-        border-top: 1px solid var(--line);
-        margin-top: 24px;
-        padding: 26px clamp(20px, 5vw, 72px) 40px;
+      .params {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+      .param-group {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 14px;
+        padding: 18px 20px 20px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: var(--surface);
+      }
+      .param-group header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        gap: 10px;
+      }
+      .param-group header .icon {
+        width: 18px;
+        height: 18px;
+        color: var(--green);
+      }
+      .param-group h3 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .param-group header small {
+        margin-left: auto;
+        color: var(--text-subtle);
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+      .chips {
+        display: flex;
         flex-wrap: wrap;
+        align-content: start;
+        gap: 6px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-full);
+        background: var(--surface-soft);
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .cta {
+        display: grid;
+        justify-items: center;
+        gap: 14px;
+        margin: 8px 0 56px;
+        padding: clamp(36px, 6vw, 64px) 24px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: var(--surface);
+        text-align: center;
+      }
+      .cta h2 {
+        margin: 0;
+        font-size: clamp(22px, 3.2vw, 30px);
+        letter-spacing: -0.02em;
+      }
+      .cta p {
+        max-width: 46ch;
+        margin: 0 0 6px;
+        color: var(--text-secondary);
+        font-size: 14.5px;
+        line-height: 1.75;
+      }
+      .footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
         gap: 12px;
+        padding: 24px clamp(16px, 5vw, 56px) 36px;
+        border-top: 1px solid var(--line);
         color: var(--muted);
-        font-size: 14px;
+        font-size: 13px;
       }
       .footer a {
         color: var(--green);
@@ -283,14 +623,40 @@
       .footer a:hover {
         text-decoration: underline;
       }
+
+      @media (max-width: 860px) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .nav {
+          display: none;
+        }
+        .block-head {
+          display: block;
+        }
+        .block-head p {
+          margin-top: 6px;
+        }
+      }
       @media (max-width: 560px) {
         .topbar {
-          height: auto;
-          padding: 12px 20px;
-          flex-wrap: wrap;
+          gap: 8px;
         }
-        .brand {
-          font-size: 21px;
+        .brand small,
+        .seg button span {
+          display: none;
+        }
+        .seg button {
+          width: 30px;
+          padding: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
         }
       }
     </style>
@@ -298,44 +664,87 @@
   <body>
     <header class="topbar">
       <a class="brand" href="./index.html">
-        <img class="brand-icon" src="favicon.svg" width="44" height="44" alt="" />
-        <span>纸映 <small>Paper Cast</small></span>
+        <img src="favicon.svg" width="32" height="32" alt="" />
+        <span>纸映<small>Paper Cast</small></span>
       </a>
-      <div class="topbar-actions">
-        <button class="text-button" id="theme-toggle" type="button">主题：跟随系统</button>
-        <a class="primary" href="./index.html">打开应用 →</a>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#features">功能</a>
+        <a href="#steps">上手</a>
+        <a href="#params">参数</a>
+        <a href="#privacy">隐私</a>
+      </nav>
+      <span class="spacer"></span>
+      <div class="seg" id="theme-picker" role="group" aria-label="外观主题">
+        <button type="button" data-theme-option="system" title="跟随系统" aria-label="跟随系统">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8m-4-4v4" /></svg>
+          <span>系统</span>
+        </button>
+        <button type="button" data-theme-option="light" title="浅色" aria-label="浅色">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" /></svg>
+          <span>浅色</span>
+        </button>
+        <button type="button" data-theme-option="dark" title="暗黑" aria-label="暗黑">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 15.8a9 9 0 0 1-12.6-12.6A9 9 0 1 0 20.8 15.8Z" /></svg>
+          <span>暗黑</span>
+        </button>
       </div>
+      <a class="btn primary" href="./index.html">打开应用</a>
     </header>
+
     <main>
       <section class="hero">
-        <span class="eyebrow">纸质影像工作台</span>
-        <h1>让电子文档拥有真实的纸质摄影感</h1>
-        <p class="lead">
-          纸映将本地 PDF 和图片模拟成自然的手持实拍照片：真实摄影材质作背景，纸张带透视、光影、褶皱与纸边，
-          实时调整拍摄参数并导出 JPG / PNG / ZIP。全程在浏览器本地处理，文件不会上传。
-        </p>
-        <div class="hero-actions">
-          <a class="primary" href="./index.html">立即开始</a>
-          <a class="secondary" href="#params">了解拍摄参数</a>
+        <div>
+          <span class="eyebrow">纸质影像工作台</span>
+          <h1>让电子文档拥有真实的纸质摄影感</h1>
+          <p class="lead">
+            纸映将本地 PDF 和图片模拟成自然的手持实拍照片：真实摄影材质作背景，纸张带透视、光影、褶皱与纸边，
+            实时调整拍摄参数并导出 JPG / PNG / ZIP。
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary lg" href="./index.html">立即开始</a>
+            <a class="btn secondary lg" href="#params">了解拍摄参数</a>
+          </div>
+          <div class="trust">
+            <span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.2 8 9 4.6-.8 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>全程本地处理</span>
+            <span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9" /><path d="M4 4v4h4" /></svg>首次加载后离线可用</span>
+            <span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" /></svg>PDF 与多图导入</span>
+          </div>
+        </div>
+        <div class="shot" role="img" aria-label="示例：木纹桌面上的纸张实拍效果">
+          <div class="sheet" aria-hidden="true">
+            <b></b>
+            <i></i>
+            <i></i>
+            <i></i>
+            <figure></figure>
+            <i></i>
+            <i></i>
+            <i></i>
+          </div>
+          <span class="shot-tag">真实摄影素材合成</span>
         </div>
       </section>
 
       <section class="block" id="features">
-        <h2>功能亮点</h2>
+        <div class="block-head"><h2>功能亮点</h2><p>从导入到导出，全部在一个页面内完成。</p></div>
         <div class="cards">
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-5-5L5 20" /></svg></span>
             <h3>实拍质感渲染</h3>
             <p>木纹桌面、白墙、原木办公桌等真实摄影素材，叠加光影、噪点、镜头畸变与纸张褶皱，输出自然的手持拍摄效果。</p>
           </article>
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg></span>
             <h3>PDF 与多图导入</h3>
             <p>单份 PDF 自动分页并提供缩略图，或一次导入多张图片；支持点击、拖放与剪贴板粘贴。</p>
           </article>
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg></span>
             <h3>纸张规格与构图</h3>
             <p>原始比例、A4、A5 纸张规格，横竖方向与排版裁切可选，两张纸并排或叠放的构图一键切换。</p>
           </article>
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></svg></span>
             <h3>导出与批量</h3>
             <p>JPG / PNG 格式、1024–4096 长边分辨率与质量可调，也支持按页码范围批量渲染并打包为 ZIP。</p>
           </article>
@@ -343,15 +752,15 @@
       </section>
 
       <section class="block" id="steps">
-        <h2>三步上手</h2>
+        <div class="block-head"><h2>三步上手</h2><p>预设卡片带真实渲染预览，点击即可切换场景。</p></div>
         <ol class="steps">
           <li>
             <h3>导入素材</h3>
-            <p>打开应用后点击导入区域，选择一份 PDF 或多张 JPG / PNG / WebP 图片。</p>
+            <p>打开应用后点击导入，选择一份 PDF 或多张 JPG / PNG / WebP 图片，也可以直接拖放或粘贴。</p>
           </li>
           <li>
             <h3>调整参数</h3>
-            <p>选择背景预设或随机拍摄，微调角度、光源、阴影、褶皱等拍摄参数，预览实时变化。</p>
+            <p>选择背景预设或随机拍摄，再按构图、纸张、光照、相机分组微调；预览实时变化，支持撤销与分屏对比。</p>
           </li>
           <li>
             <h3>导出图片</h3>
@@ -361,80 +770,102 @@
       </section>
 
       <section class="block" id="params">
-        <h2>拍摄参数一览</h2>
-        <div class="cards">
-          <article class="card">
-            <h3>机位与透视</h3>
-            <p>拍摄角度、旋转与透视强度，模拟俯拍或斜侧机位。</p>
+        <div class="block-head"><h2>拍摄参数一览</h2><p>参数按拍摄流程分组，修改过的项目会单独标记。</p></div>
+        <div class="params">
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-5-5L5 20" /></svg><h3>场景</h3><small>5 组预设</small></header>
+            <div class="chips"><span class="chip">拍摄预设</span><span class="chip">随机拍摄</span><span class="chip">背景材质</span><span class="chip">背景色调</span><span class="chip">自定义背景图</span><span class="chip">多张纸构图</span></div>
           </article>
-          <article class="card">
-            <h3>光影氛围</h3>
-            <p>光源方向与强度、阴影浓度、色温与锐度，营造不同环境光线。</p>
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg><h3>构图</h3><small>4 项</small></header>
+            <div class="chips"><span class="chip">拍摄角度</span><span class="chip">透视程度</span><span class="chip">纸张旋转</span><span class="chip">拍摄距离</span></div>
           </article>
-          <article class="card">
-            <h3>纸张细节</h3>
-            <p>纸张纹理、褶皱、卷边与折痕，纸边显示可独立开关，纸张颜色可自定义。</p>
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg><h3>纸张</h3><small>9 项</small></header>
+            <div class="chips"><span class="chip">纸张纹理</span><span class="chip">纸面起伏</span><span class="chip">纸张翘边</span><span class="chip">折痕程度</span><span class="chip">打印清晰度</span><span class="chip">规格与方向</span><span class="chip">内容排版</span><span class="chip">纸张颜色</span><span class="chip">纸张边缘</span></div>
           </article>
-          <article class="card">
-            <h3>背景自定义</h3>
-            <p>内置桌面与墙面材质之外，还可以上传自己的背景图片并叠加背景色。</p>
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z" /></svg><h3>光照</h3><small>5 项</small></header>
+            <div class="chips"><span class="chip">光照方向</span><span class="chip">光照强度</span><span class="chip">环境光变化</span><span class="chip">阴影强度</span><span class="chip">白平衡</span></div>
+          </article>
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.5" /></svg><h3>相机</h3><small>3 项</small></header>
+            <div class="chips"><span class="chip">相机噪点</span><span class="chip">镜头暗角</span><span class="chip">镜头畸变</span></div>
+          </article>
+          <article class="param-group">
+            <header><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></svg><h3>导出</h3><small>JPG / PNG / ZIP</small></header>
+            <div class="chips"><span class="chip">格式</span><span class="chip">长边像素</span><span class="chip">JPG 质量</span><span class="chip">页码范围批量导出</span></div>
           </article>
         </div>
       </section>
 
       <section class="block" id="privacy">
-        <h2>隐私与离线</h2>
+        <div class="block-head"><h2>隐私与离线</h2><p>文件不出设备，也不依赖任何服务器。</p></div>
         <div class="cards">
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.2 8 9 4.6-.8 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg></span>
             <h3>全程本地处理</h3>
             <p>原始文件与生成图片始终保存在当前设备，没有任何上传或服务器参与。</p>
           </article>
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.6L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.6 4.6L20 16" /><path d="M20 20v-4h-4" /></svg></span>
             <h3>安装与离线使用</h3>
             <p>首次完整加载后应用与摄影素材会被预缓存，可离线使用，也能通过浏览器菜单安装到桌面或手机。</p>
           </article>
           <article class="card">
+            <span class="glyph"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></svg></span>
             <h3>本地记忆设置</h3>
             <p>拍摄参数、导出选项与外观主题等非敏感设置保存在本地，界面支持跟随系统、浅色与暗黑主题。</p>
           </article>
         </div>
       </section>
+
+      <section class="cta">
+        <h2>现在就把一份文档放上桌面</h2>
+        <p>无需注册，无需上传。打开页面，导入文件，选择预设，保存照片。</p>
+        <a class="btn primary lg" href="./index.html">打开纸映</a>
+      </section>
     </main>
+
     <footer class="footer">
-      <span>纸映 · 全程本地处理</span>
+      <span>纸映 Paper Cast · 全程本地处理</span>
       <a href="./index.html">返回应用</a>
     </footer>
+
     <script>
-      // 主题循环切换：跟随系统 → 浅色 → 暗黑，与主应用共用同一个存储键。
+      // Three-state appearance picker sharing the storage key with the app.
       ;(() => {
         const KEY = 'paper-cast.color-theme'
-        const ORDER = ['system', 'light', 'dark']
-        const LABEL = { system: '跟随系统', light: '浅色', dark: '暗黑' }
         const media = matchMedia('(prefers-color-scheme: dark)')
         const meta = document.querySelector('meta[name="theme-color"]')
-        const button = document.getElementById('theme-toggle')
+        const picker = document.getElementById('theme-picker')
+        const options = Array.from(picker.querySelectorAll('[data-theme-option]'))
         let preference = 'system'
         try {
           const saved = localStorage.getItem(KEY)
-          if (saved === 'light' || saved === 'dark')
-            preference = saved
+          if (saved === 'light' || saved === 'dark') preference = saved
         } catch {}
         const apply = () => {
           const dark = preference === 'dark' || (preference !== 'light' && media.matches)
           document.documentElement.dataset.theme = dark ? 'dark' : 'light'
           meta.content = dark ? '#202823' : '#2b614a'
-          button.textContent = `主题：${LABEL[preference]}`
+          for (const option of options) {
+            const active = option.dataset.themeOption === preference
+            option.classList.toggle('active', active)
+            option.setAttribute('aria-pressed', String(active))
+          }
         }
-        button.addEventListener('click', () => {
-          preference = ORDER[(ORDER.indexOf(preference) + 1) % ORDER.length]
+        picker.addEventListener('click', (event) => {
+          const option = event.target.closest('[data-theme-option]')
+          if (!option) return
+          preference = option.dataset.themeOption === 'light' || option.dataset.themeOption === 'dark' ? option.dataset.themeOption : 'system'
           try {
             localStorage.setItem(KEY, preference)
           } catch {}
           apply()
         })
         media.addEventListener('change', () => {
-          if (preference === 'system')
-            apply()
+          if (preference === 'system') apply()
         })
         apply()
       })()
