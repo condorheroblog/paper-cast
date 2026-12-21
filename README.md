@@ -29,6 +29,7 @@ pnpm dev
 
 ## 相关文档
 
+- [落地说明页](https://condorheroblog.github.io/paper-cast/landing.html)：面向访客的功能、使用与隐私说明（源文件 `public/landing.html`）。
 - [项目进度与验证](ROADMAP.md)
 - [现行文档索引](docs/README.md)
 - [产品需求](docs/product/prd.md)

@@ -96,6 +96,9 @@ select:focus-visible {
   display: none !important;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   height: 72px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -135,6 +138,15 @@ select:focus-visible {
   margin-left: auto;
   font-size: 12px;
   color: var(--muted);
+}
+.topbar .primary,
+.topbar .secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 35px;
+  padding: 0 15px;
+  font-size: 12px;
+  border-radius: 9px;
 }
 .primary,
 .secondary,
@@ -667,13 +679,11 @@ input[type='checkbox'][role='switch']:checked:before {
     gap: 6px;
   }
   .topbar #batch-open {
-    padding: 9px 8px;
-    font-size: 12px;
+    padding-inline: 8px;
   }
   .topbar .primary {
     white-space: nowrap;
-    padding: 9px 8px;
-    font-size: 12px;
+    padding-inline: 8px;
   }
   .brand {
     gap: 5px;
@@ -709,52 +719,48 @@ input[type='checkbox'][role='switch']:checked:before {
 .theme-picker {
   display: flex;
   align-items: center;
-  gap: 7px;
-  position: relative;
-  color: var(--text-secondary);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
   flex: 0 0 auto;
+}
+.theme-picker button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.theme-picker button:hover {
+  color: var(--text);
+}
+.theme-picker button.active {
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: 0 1px 3px var(--control-shadow);
 }
 .theme-picker svg {
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-}
-.theme-picker select {
-  min-width: 0;
-  padding: 8px 6px;
-  background: var(--surface);
-  font-size: 12px;
-  cursor: pointer;
-}
-.theme-picker:focus-within {
-  color: var(--green);
-}
-.theme-picker .theme-moon,
-:root[data-theme='dark'] .theme-picker .theme-sun {
-  display: none;
-}
-:root[data-theme='dark'] .theme-picker .theme-moon {
-  display: block;
+  width: 15px;
+  height: 15px;
 }
 @media (max-width: 680px) {
-  .theme-picker {
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
+  .theme-picker button span {
+    display: none;
   }
-  .theme-picker select {
-    opacity: 0;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .theme-picker:focus-within {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 3px;
+  .theme-picker button {
+    padding: 7px 9px;
   }
   .topbar {
     padding-inline: 10px;

@@ -13,8 +13,11 @@ function readPreference(): ThemePreference {
   return 'system'
 }
 
-export function installThemePicker(select: HTMLSelectElement) {
+export function installThemePicker(container: HTMLElement) {
   let preference = readPreference()
+  const options = Array.from(
+    container.querySelectorAll<HTMLButtonElement>('[data-theme-option]'),
+  )
 
   function applyTheme() {
     const resolved = preference === 'system'
@@ -24,16 +27,20 @@ export function installThemePicker(select: HTMLSelectElement) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark'
       ? '#202823'
       : '#2b614a')
-    select.value = preference
-    select.title = `外观主题：${preference === 'system'
-      ? '跟随系统'
-      : preference === 'dark'
-        ? '暗黑'
-        : '浅色'}`
+    for (const option of options) {
+      const active = option.dataset.themeOption === preference
+      option.classList.toggle('active', active)
+      option.setAttribute('aria-pressed', String(active))
+    }
   }
 
-  select.addEventListener('change', () => {
-    const value = select.value
+  container.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-theme-option]',
+    )
+    if (!target)
+      return
+    const value = target.dataset.themeOption
     preference = value === 'light' || value === 'dark'
       ? value
       : 'system'
