@@ -1,0 +1,43 @@
+{
+  "name": "paper-cast",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/copy-pdf-assets.mjs && vp dev",
+    "build": "node scripts/copy-pdf-assets.mjs && tsc && vp build",
+    "preview": "vp preview",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prepare": "simple-git-hooks"
+  },
+  "dependencies": {
+    "pdfjs-dist": "catalog:"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-format": "catalog:",
+    "nano-staged": "catalog:",
+    "simple-git-hooks": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-pwa": "catalog:",
+    "vite-plus": "catalog:",
+    "workbox-window": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.21.0",
+      "onFail": "download"
+    }
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec nano-staged",
+    "preserveUnused": true
+  },
+  "nano-staged": {
+    "*.{js,mjs,cjs,ts,mts,cts,css,html,json,yaml,yml}": "eslint --fix"
+  }
+}

@@ -12,3 +12,30 @@
 # AI Working Artifacts & Local Config
 .tmp/
 .claude/settings.local.json
+
+# Added by vp create
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+node_modules
+dist
+dist-ssr
+*.local
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local original photography (runtime materials are in public/materials/)
+/source/
+
+# PDF.js runtime files copied from the installed package
+/public/pdfjs/

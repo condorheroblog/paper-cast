@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2b614a" />
+    <script>
+      // Resolve appearance before CSS loads to avoid flashing the light theme.
+      ;(() => {
+        let preference = 'system'
+        try {
+          preference = localStorage.getItem('paper-cast.color-theme') || 'system'
+        } catch {}
+        const dark =
+          preference === 'dark' || (preference !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#202823' : '#2b614a'
+      })()
+    </script>
+    <meta
+      name="description"
+      content="纸映是一款在浏览器本地运行的纸质摄影模拟工具，将 PDF 和图片转换为自然的手机实拍照片。"
+    />
+    <link rel="canonical" href="https://condorheroblog.github.io/paper-cast/" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <title>纸映 · Paper Cast</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="纸映" />
+    <meta property="og:title" content="纸映 · Paper Cast" />
+    <meta property="og:description" content="让电子文档拥有真实纸质摄影感。PDF、图片、本地处理。" />
+    <meta property="og:url" content="https://condorheroblog.github.io/paper-cast/" />
+    <meta property="og:image" content="https://condorheroblog.github.io/paper-cast/share.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="纸映：将电子文档模拟为真实纸质摄影照片" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="纸映 · Paper Cast" />
+    <meta name="twitter:description" content="让电子文档拥有真实纸质摄影感。" />
+    <meta name="twitter:image" content="https://condorheroblog.github.io/paper-cast/share.png" />
+    <meta name="twitter:image:alt" content="纸映：真实纸质摄影效果示例" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

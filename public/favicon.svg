@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">纸映 Paper Cast</title>
+  <defs>
+    <linearGradient id="jade" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#3b7259"/>
+      <stop offset="1" stop-color="#214b39"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fffdf4"/>
+      <stop offset="1" stop-color="#e0e9dc"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#jade)"/>
+  <g stroke="#b8d1b6" stroke-linecap="round" stroke-linejoin="round" stroke-width="13" fill="none">
+    <path d="M103 155v-42h42M367 113h42v42M409 357v42h-42M145 399h-42v-42"/>
+  </g>
+  <g transform="rotate(-8 256 256)">
+    <path d="M167 134h130l54 54v194H167z" fill="#183d2d" opacity=".55" transform="translate(9 12)"/>
+    <path d="M164 130h130l54 54v194H164z" fill="url(#paper)"/>
+    <path d="M294 130v54h54" fill="#a8c2a9"/>
+    <path d="M203 210h104M203 245h82M203 280h104" fill="none" stroke="#426c55" stroke-width="13" stroke-linecap="round"/>
+    <path d="M203 323h55" fill="none" stroke="#91aa90" stroke-width="13" stroke-linecap="round"/>
+  </g>
+</svg>
